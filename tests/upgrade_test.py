@@ -24,7 +24,7 @@ import argparse, asyncio, functools, http.server, json, os, shutil, socket, subp
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NEW_VERSION = '1.2.1'
+NEW_VERSION = '1.2.2'
 results = []
 
 
@@ -123,12 +123,20 @@ async def scenario(pw, site, old_dir, new_dir, label, how, expect_ok=True):
         await page.wait_for_selector('#result:not([hidden])', timeout=20000)
         check(f'{label} ({how}): «Я успею?» работает', bool((await page.inner_text('#result')).strip()))
         await page.wait_for_function('navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.endsWith("sw.js")', timeout=15000)
+        # новый service worker удаляет старые кеши при активации; она может закончиться чуть позже загрузки страницы
+        for _ in range(60):
+            k = await page.evaluate('caches.keys()')
+            if f'btl-v{NEW_VERSION}-shell' in k and not any(x.endswith('-shell') and NEW_VERSION not in x for x in k):
+                break
+            await page.wait_for_timeout(500)
         keys = await page.evaluate('caches.keys()')
+        sw = await page.evaluate('''navigator.serviceWorker.getRegistrations().then(rs => rs.map(r => ({ scope: r.scope,
+            active: r.active && r.active.state, waiting: !!r.waiting, installing: !!r.installing })))''')
         check(f'{label} ({how}): старые кеши удалены, кеш новой версии на месте',
-              f'btl-v{NEW_VERSION}-shell' in keys and not any(k.endswith('-shell') and NEW_VERSION not in k for k in keys), keys)
+              f'btl-v{NEW_VERSION}-shell' in keys and not any(k.endswith('-shell') and NEW_VERSION not in k for k in keys), [keys, sw])
         check(f'{label} ({how}): нет ошибок JavaScript после работы', not errors, '; '.join(errors[:3]))
         if how == 'reload' and label.startswith('v1.1'):
-            await page.screenshot(path=os.path.join(ROOT, 'docs', 'screenshots', 'upgrade-v1.1-to-v1.2.1.png'))
+            await page.screenshot(path=os.path.join(ROOT, 'docs', 'screenshots', 'upgrade-v1.1-to-v1.2.2.png'))
     finally:
         await ctx.close()
         shutil.rmtree(profile, ignore_errors=True)
@@ -140,8 +148,8 @@ async def main():
     ap.add_argument('--from', dest='refs', action='append', help='коммит прошлой версии (можно несколько)')
     ap.add_argument('--control', action='store_true', help='контроль: v1.1 → v1.2.0 должна сломаться')
     a = ap.parse_args()
-    refs = a.refs or ['f17a8c6', '3ea3eaa']
-    names = {'f17a8c6': 'v1.1', '3ea3eaa': 'v1.2.0'}
+    refs = a.refs or ['f17a8c6', '3ea3eaa', '627639f']
+    names = {'f17a8c6': 'v1.1', '3ea3eaa': 'v1.2.0', '627639f': 'v1.2.1'}
     work = tempfile.mkdtemp(prefix='btl-upgrade-')
     site = Site()
     try:

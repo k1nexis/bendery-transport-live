@@ -20,7 +20,7 @@ ARGS = ARGS.parse_args()
 OUT = os.path.join(ROOT, 'tests', 'live-run') if ARGS.base else os.path.join(ROOT, 'docs')
 SHOTS = os.path.join(OUT, 'screenshots')
 os.makedirs(SHOTS, exist_ok=True)
-VERSION = '1.2.1'  # ожидаемая версия приложения
+VERSION = '1.2.2'  # ожидаемая версия приложения
 results = []
 
 
@@ -303,6 +303,49 @@ async def main():
         check('«Я успею?» без местоположения сначала определяет «Я здесь»', auto[0] in ('gps', 'demo') and bool(auto[1]), auto)
         await page.reload(); await page.wait_for_selector('#app:not([hidden])')
         check('сессия переживает перезагрузку', 'oleg@example.com' in await page.inner_text('#profile-email'))
+
+        # v1.2.2: «Отменить цель»
+        await page.wait_for_selector('#app:not([hidden])'); await page.wait_for_timeout(600)
+        tgt = await page.evaluate('BTL.state.prefs.target')
+        await page.evaluate('(id) => { BTL.map().setView([BTL.stops[id].lat, BTL.stops[id].lng], 16, {animate:false}); }', tgt)
+        await page.wait_for_timeout(500)
+        await page.evaluate('''(id) => { const m = Object.values(BTL.map()._layers).find(l => l.options && l.options.title === BTL.stops[id].name); m.fire("click"); }''', tgt)
+        await page.wait_for_selector('.leaflet-popup .pop h3'); await page.wait_for_timeout(400)
+        acts = await page.inner_text('.leaflet-popup .actions')
+        check('окно остановки-цели: «✓ Это моя цель» и кнопка «Отменить цель»', 'Это моя цель' in acts and await page.query_selector('.leaflet-popup [data-act="cancel-target"]') is not None, acts.replace('\n', ' | '))
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-14-cancel-target-popup.png'))
+        await page.click('.leaflet-popup [data-act="cancel-target"]')
+        await page.wait_for_timeout(500)
+        st = await page.evaluate('''({ t: BTL.state.prefs.target, sel: document.querySelector('#target-stop').value,
+            hint: document.querySelector('#target-hint').textContent, arr: document.querySelector('#arrivals').textContent,
+            walk: BTL.map().getPane('walkPane').querySelectorAll('path').length,
+            tag: document.querySelectorAll('.stop-tag.target').length,
+            btn: !document.querySelector('#clear-target').hidden })''')
+        check('после «Отменить цель» цель пуста, в списке «Цель не выбрана»', st['t'] is None and st['sel'] == '' and 'Цель не выбрана' in st['hint'], st['hint'])
+        check('после отмены нет пунктира и подписи «Цель» на карте', st['walk'] == 0 and st['tag'] == 0, st)
+        check('после отмены список транспорта просит выбрать цель, кнопка отмены скрыта', 'Цель не выбрана' in st['arr'] and not st['btn'], st['arr'])
+        await page.click('#me-locate')
+        await page.wait_for_function('!document.querySelector("#me-locate").classList.contains("is-busy")', timeout=20000)
+        await page.wait_for_timeout(300)
+        check('«Определить, где я» после отмены не подставляет ближайшую остановку снова', await page.evaluate('BTL.state.prefs.target') is None and bool(await page.evaluate('BTL.state.userPos')))
+        await page.click('#check-btn'); await page.wait_for_timeout(400)
+        toast = await page.inner_text('#toast')
+        check('«Я успею?» без цели просит выбрать остановку', 'Выберите цель' in toast and await page.is_hidden('#result'), toast)
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-15-target-cancelled.png'))
+        await page.reload(); await page.wait_for_selector('#app:not([hidden])'); await page.wait_for_timeout(800)
+        check('отменённая цель сохраняется после перезагрузки', await page.evaluate('[BTL.state.prefs.target, BTL.state.prefs.targetCleared]') == [None, True])
+        await page.select_option('#target-stop', 'pamyatnik'); await page.wait_for_timeout(400)
+        cb = await page.inner_text('#clear-target')
+        check('в шаге 2 подписанная кнопка «Отменить цель»', 'Отменить цель' in cb and await page.is_visible('#clear-target'), cb)
+        await page.click('#clear-target'); await page.wait_for_timeout(400)
+        check('кнопка «Отменить цель» в панели очищает цель', await page.evaluate('BTL.state.prefs.target') is None and await page.input_value('#target-stop') == '')
+        await page.select_option('#target-stop', 'lazo'); await page.wait_for_timeout(300)
+        check('новая цель выбирается после отмены', await page.evaluate('[BTL.state.prefs.target, BTL.state.prefs.targetCleared]') == ['lazo', False])
+        await page.set_viewport_size({'width': 1500, 'height': 900}); await page.wait_for_timeout(300)
+        lb = await page.evaluate('(() => { const b = document.querySelector("#me-locate"); const lh = parseFloat(getComputedStyle(b).lineHeight) || 22; return { h: b.offsetHeight, sw: b.scrollWidth, cw: b.clientWidth, lines: Math.round(b.querySelector ? (b.getClientRects()[0].height) : 0) }; })()')
+        rng = await page.evaluate('(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector("#me-locate")); return r.getClientRects().length; })()')
+        check('«Определить, где я» в одну строку на 1500 px', rng == 1 and lb['sw'] <= lb['cw'] + 1 and lb['h'] <= 48, {**lb, 'rects': rng})
+        await page.set_viewport_size({'width': 1440, 'height': 900})
 
         # PWA
         man = await page.evaluate('fetch("manifest.webmanifest").then(r=>r.json())')

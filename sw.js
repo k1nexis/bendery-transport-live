@@ -6,11 +6,11 @@
  * Все пути относительные — работает в подпапке GitHub Pages. */
 'use strict';
 
-var VERSION = 'btl-v1.2.1';
+var VERSION = 'btl-v1.2.2';
 var SHELL_CACHE = VERSION + '-shell';
 var TILE_CACHE = 'btl-tiles-v1';
 var MAX_TILES = 800;
-var APP_V = '1.2.1'; // совпадает с ?v= в index.html
+var APP_V = '1.2.2'; // совпадает с ?v= в index.html
 
 var SHELL = [
   './',

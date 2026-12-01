@@ -418,8 +418,13 @@
       wrap.appendChild(el('div', { class: 'sub', text: 'От точки «Я здесь»: ' + C.formatDistance(wm) + ' · пешком ≈ ' + C.formatDuration(C.walkSeconds(wm, state.prefs.pace)) }));
     }
     wrap.appendChild(el('div', { class: 'actions' }, [
-      el('button', { type: 'button', class: 'primary', 'data-act': 'target', text: id === state.prefs.target ? '✓ Это моя цель' : 'Цель — иду сюда', onclick: function () { setTarget(id, true); map.closePopup(); } })
-    ]));
+      id === state.prefs.target
+        ? el('span', { class: 'is-target-tag', text: '✓ Это моя цель' })
+        : el('button', { type: 'button', class: 'primary', 'data-act': 'target', text: 'Цель — иду сюда', onclick: function () { setTarget(id, true); map.closePopup(); } }),
+      id === state.prefs.target
+        ? el('button', { type: 'button', class: 'danger', 'data-act': 'cancel-target', text: 'Отменить цель', onclick: function () { cancelTarget(); map.closePopup(); } })
+        : null
+    ].filter(Boolean)));
     wrap.appendChild(el('p', { class: 'fine', text: 'По опубликованному графику с автоматическим учётом пробок. Не GPS.' }));
     return wrap;
   }
@@ -659,7 +664,7 @@
   function renderMeStatus() {
     var box = $('#me-status'); if (!box) return;
     var pos = state.userPos;
-    if (!pos) { box.className = 'me-status empty'; box.innerHTML = 'Местоположение ещё не определено. Нажмите <b>«Определить, где я»</b>.'; return; }
+    if (!pos) { box.className = 'me-status empty'; box.innerHTML = '<span>Местоположение ещё не определено. Нажмите <b>«Определить, где я»</b>.</span>'; return; }
     var t = pos.source === 'gps' ? 'по GPS, точность ± ' + Math.round(pos.accuracy) + ' м'
       : pos.source === 'demo' ? 'демонстрационная точка: ' + esc(pos.label)
       : 'указано на карте';
@@ -675,7 +680,7 @@
     state.lastCheck = null;
     drawMe(); renderMeStatus();
     var suggested = null;
-    if (!state.prefs.target) {
+    if (!state.prefs.target && !state.prefs.targetCleared) {
       var n = nearestStop(pos);
       if (n) { suggested = n; setTarget(n.id, false, true); }
     }
@@ -789,6 +794,8 @@
   function setTarget(id, fly, auto) {
     state.prefs.target = id || null;
     state.prefs.targetAuto = !!(id && auto);
+    // пользователь сам отменил цель — ближайшую остановку больше не подставляем, пока он не выберет новую
+    if (id) state.prefs.targetCleared = false;
     state.pickedVehicle = null;
     state.lastCheck = null;
     $s('#target-stop').value = id || '';
@@ -800,10 +807,20 @@
     }
   }
 
+  /** «Отменить цель»: цель пуста и не подставляется заново автоматически. */
+  function cancelTarget() {
+    state.prefs.targetCleared = true;
+    setTarget(null);
+    toast('Цель отменена. Нажмите остановку на карте, чтобы выбрать новую.');
+  }
+
   function renderTargetHint() {
     var h = $('#target-hint'); if (!h) return;
+    var c = $('#clear-target'); if (c) c.hidden = !state.prefs.target;
     h.textContent = !state.prefs.target
-      ? 'Нажмите остановку на карте → «Цель», или выберите из списка. Сначала подставляется ближайшая к вам — её можно поменять.'
+      ? state.prefs.targetCleared
+        ? 'Цель не выбрана — нажмите остановку на карте → «Цель», или выберите её в списке.'
+        : 'Нажмите остановку на карте → «Цель», или выберите из списка. Сначала подставляется ближайшая к вам — её можно поменять.'
       : state.prefs.targetAuto
         ? 'Подставлена ближайшая к вам остановка. Идёте на другую — нажмите её на карте → «Цель».'
         : 'Цель выбрана. Сменить — нажмите другую остановку на карте или выберите в списке.';
@@ -858,7 +875,7 @@
     var box = $('#arrivals');
     var dest = walkDest();
     box.innerHTML = '';
-    if (!dest) { box.appendChild(el('div', { class: 'empty', text: 'Выберите цель — остановку, и здесь появятся машины, которые к ней подходят.' })); return; }
+    if (!dest) { box.appendChild(el('div', { class: 'empty', text: (state.prefs.targetCleared ? 'Цель не выбрана — нажмите остановку на карте. ' : 'Выберите цель — остановку, ') + 'Здесь появятся машины, которые к ней подходят.' })); return; }
     var list = arrivalsAt(dest, state.prefs.route, 4);
     if (!list.length) {
       box.appendChild(el('div', { class: 'empty', text: state.prefs.filter === 'all' ? 'В ближайшие 2,5 часа рейсов через эту остановку по графику нет.' : 'Нет рейсов вида «' + C.TYPES[state.prefs.filter].plural + '» в ближайшие 2,5 часа. Смените фильтр сверху.' }));
@@ -912,10 +929,10 @@
   /** Главная кнопка «Я успею?» */
   function checkCatch() {
     var dest = walkDest();
-    if (!state.userPos) {
+    if (!state.userPos && (dest || !state.prefs.targetCleared)) {
       // сначала узнаём «Я здесь», затем считаем
       toast('Определяем, где вы…');
-      locateMe(function () { if (walkDest()) checkCatch(); });
+      locateMe(function () { if (state.userPos) checkCatch(); });
       return;
     }
     if (!dest) {
@@ -1229,7 +1246,7 @@
     $all('.chip[data-filter]').forEach(function (c) { c.addEventListener('click', function () { setFilter(c.getAttribute('data-filter')); }); });
     $all('.segmented [data-pace]').forEach(function (b) { b.addEventListener('click', function () { setPace(b.getAttribute('data-pace')); if (state.lastCheck) checkCatch(); }); });
     on('#target-stop', 'change', function () { setTarget(this.value, true); });
-    on('#clear-target', 'click', function () { setTarget(null); });
+    on('#clear-target', 'click', function () { cancelTarget(); });
     on('#route-select', 'change', function () {
       state.prefs.route = this.value; state.pickedVehicle = null; savePrefs();
       var rid = this.value.split(':')[0];
@@ -1366,7 +1383,7 @@
     $s('#build-info').textContent = 'Данные маршрутов собраны ' + DATA.generated + '. Маршрутов на карте: ' + ROUTES.length + ' (8 троллейбусных, 15 маршрутных такси, 2 льготных автобусных), остановок: ' + STOP_IDS.length + '. Версия приложения ' + APP_VERSION + '.';
   }
 
-  var APP_VERSION = '1.2.1';
+  var APP_VERSION = '1.2.2';
 
   // ---------- запуск ----------
   // Ошибка при запуске не оставляет «мёртвую» страницу: показываем понятное сообщение.

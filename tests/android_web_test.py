@@ -3,9 +3,9 @@
 
 Берёт файлы прямо из собранного APK (assets/www), отдаёт их по тому же пути, что и
 WebView (/assets/www/index.html), и открывает с User-Agent Android WebView + меткой
-«BenderyTransportApp/1.2.1», которую ставит android/…/MainActivity.java.
+«BenderyTransportApp/1.2.2», которую ставит android/…/MainActivity.java.
 
-    python3 tests/android_web_test.py путь/к/bendery-transport-1.2.1.apk
+    python3 tests/android_web_test.py путь/к/bendery-transport-1.2.2.apk
 
 Что не проверяет: сам Java-код обёртки (запрос разрешения Android, кнопка «Назад»
 системы, открытие ссылок в браузере) — для этого нужен эмулятор или телефон.
@@ -18,7 +18,7 @@ APK = sys.argv[1]
 SHOTS = os.path.join(ROOT, 'docs', 'screenshots')
 os.makedirs(SHOTS, exist_ok=True)
 UA = ('Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230901.001; wv) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36 BenderyTransportApp/1.2.1')
+      '(KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36 BenderyTransportApp/1.2.2')
 results = []
 
 
@@ -67,7 +67,7 @@ async def main():
         await page.goto(url)
         await page.wait_for_selector('#auth:not([hidden])', timeout=15000)
         await page.wait_for_timeout(2500)
-        check('страница из APK запускается, версия 1.2.1', await page.evaluate('window.BTL_VERSION') == '1.2.1')
+        check('страница из APK запускается, версия 1.2.2', await page.evaluate('window.BTL_VERSION') == '1.2.2')
         check('нет баннера ошибки запуска', not await page.is_visible('#boot-banner'))
         regs = await page.evaluate('navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(r => r.length) : 0')
         check('в приложении service worker не регистрируется', regs == 0, f'регистраций: {regs}')
