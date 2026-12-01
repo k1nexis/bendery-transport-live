@@ -127,6 +127,8 @@
   // =====================================================================
   //  ВХОД И РЕГИСТРАЦИЯ
   // =====================================================================
+  // Приложение открыто внутри Android-обёртки (android/, своя метка в User-Agent).
+  var IN_ANDROID_APP = /BenderyTransportApp\//.test(navigator.userAgent);
   var authMode = 'login';
 
   function setAuthMode(mode) {
@@ -736,6 +738,7 @@
       finish(pos);
     }
     function deniedText() {
+      if (IN_ANDROID_APP) return 'Доступ к местоположению запрещён. Разрешить: «Настройки» Android → «Приложения» → «Бендеры Транспорт» → «Разрешения» → «Местоположение». Также включите геолокацию в шторке телефона.';
       return 'Доступ к местоположению запрещён. Разрешить: значок замка слева от адреса → «Разрешения» → «Расположение»'
         + (/Windows/.test(navigator.userAgent) ? '; в Windows ещё «Параметры» → «Конфиденциальность» → «Расположение».' : '.');
     }
@@ -1245,6 +1248,20 @@
     pbtn.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; pbtn.setAttribute('aria-expanded', String(!menu.hidden)); });
     document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); $('#install-dialog').hidden = true; if (state.picking) setPicking(false); } });
+    // Кнопка «Назад» в Android-приложении (android/): сначала закрывает то, что открыто
+    // поверх карты; возвращает false, когда закрывать нечего, — тогда приложение сворачивается.
+    window.BTL_back = function () {
+      if (!menu.hidden) { closeMenu(); return true; }
+      var dlg = $('#install-dialog');
+      if (dlg && !dlg.hidden) { dlg.hidden = true; return true; }
+      if (state.picking) { setPicking(false); return true; }
+      if (map && map._popup && map.hasLayer(map._popup)) { map.closePopup(); return true; }
+      var auth = $('#auth');
+      if (auth && !auth.hidden && authMode === 'register') { setAuthMode('login'); return true; }
+      if (window.innerWidth < 900 && state.sheet === 'full') { openSheet('half'); return true; }
+      return false;
+    };
+    if (IN_ANDROID_APP) { var mi = $('#menu-install'); if (mi) mi.hidden = true; }
     on('#menu-logout', 'click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); });
     on('#menu-switch', 'click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); setAuthMode('login'); toast('Выберите аккаунт или войдите в другой.'); });
     on('#menu-help', 'click', function () { closeMenu(); openSheet('full'); $('.ptab[data-tab="help"]').click(); });

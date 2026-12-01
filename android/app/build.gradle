@@ -1,0 +1,75 @@
+// Android-обёртка «Бендеры Транспорт»: WebView, внутри — веб-приложение из корня репозитория.
+// Подпись релиза: путь к файлу keystore.properties (вне репозитория!) передаётся
+//   ./gradlew assembleRelease -Pbtl.signing=/путь/к/keystore.properties
+// или переменной окружения BTL_SIGNING. Формат файла — в android/README.md.
+plugins {
+    id 'com.android.application'
+}
+
+def webRoot = file('../..')
+def wwwOut = layout.buildDirectory.dir('generated/www')
+
+def signingFile = project.findProperty('btl.signing') ?: System.getenv('BTL_SIGNING')
+def signingProps = new Properties()
+if (signingFile) {
+    def f = file(signingFile)
+    if (!f.exists()) throw new GradleException("Нет файла подписи: ${f}")
+    f.withInputStream { signingProps.load(it) }
+}
+
+android {
+    namespace 'md.bendery.transport'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'md.bendery.transport'
+        minSdk 24          // Android 7.0
+        targetSdk 34
+        versionCode 10201  // 1.2.1 → 1 02 01; у каждого выпуска должен быть больше
+        versionName '1.2.1'
+    }
+
+    signingConfigs {
+        release {
+            if (signingFile) {
+                storeFile file(signingProps.getProperty('storeFile'))
+                storePassword signingProps.getProperty('storePassword')
+                keyAlias signingProps.getProperty('keyAlias')
+                keyPassword signingProps.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingFile) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildFeatures { buildConfig true }
+
+    sourceSets {
+        main { assets.srcDirs += [layout.buildDirectory.dir('generated/www-root').get().asFile] }
+    }
+}
+
+// Копируем веб-приложение в assets/www. Только то, что нужно для работы:
+// без тестов, инструментов сборки данных, скриншотов и service worker.
+def copyWeb = tasks.register('copyWebApp', Sync) {
+    from(webRoot) {
+        include 'index.html', 'styles.css', 'manifest.webmanifest', 'LICENSE', 'DATA_SOURCES.md'
+        include 'js/**', 'vendor/**', 'fonts/**', 'icons/**'
+    }
+    into layout.buildDirectory.dir('generated/www-root/www')
+}
+tasks.named('preBuild') { dependsOn copyWeb }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

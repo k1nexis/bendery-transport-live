@@ -74,6 +74,8 @@ tools/fetch_osm.py     обновление снимков OSM (улицы, от
 tests/core.test.js     модульные тесты (Node.js ≥ 18, без зависимостей)
 tests/e2e.py           сквозные тесты в Chromium (Playwright) со скриншотами; --base URL — на живом сайте
 tests/upgrade_test.py  обновление установленного приложения со старых версий (v1.1, v1.2.0)
+tests/android_web_test.py  веб-часть из собранного APK в Chromium с меткой Android-приложения
+android/               Android-приложение (APK): WebView-обёртка, сборка через ./gradlew
 docs/                  скриншоты и отчёт последних проверок
 ```
 
@@ -122,6 +124,14 @@ python3 -m http.server 8080
 
 Ярлык открывается отдельным окном без панели браузера (`display: standalone`).
 
+## Android-приложение (APK)
+
+Готовый APK для Android 7.0 и новее лежит в разделе Releases репозитория. Чтобы установить его,
+скачайте файл на телефон, откройте его и разрешите установку из этого источника.
+Приложение работает и без интернета, но карте он нужен. Аккаунты в APK и на сайте хранятся
+отдельно: у каждого своё хранилище.
+Как устроена обёртка и как собрать APK — в [android/README.md](android/README.md).
+
 ## Проверки
 
 ```bash
@@ -129,6 +139,7 @@ node --test tests/core.test.js        # 23 модульных теста
 pip install playwright && python -m playwright install chromium
 python3 tests/e2e.py                  # 75 сквозных проверок + скриншоты в docs/screenshots/
 python3 tests/upgrade_test.py --control   # 37 проверок обновления с v1.1 и v1.2.0 (нужна история git)
+python3 tests/android_web_test.py путь/к/app-release.apk   # 17 проверок веб-части APK
 # после публикации — те же сквозные проверки на живом сайте:
 python3 tests/e2e.py --base https://ВАШ-ЛОГИН.github.io/bendery-transport-live/
 ```

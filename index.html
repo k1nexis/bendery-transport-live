@@ -80,7 +80,9 @@
 
     // Новый service worker взял страницу под контроль — один раз перезагружаемся,
     // чтобы все файлы были из одной версии.
-    if ('serviceWorker' in navigator) {
+    // В Android-приложении (android/) файлы лежат внутри APK — service worker не нужен.
+    var IN_APP = /BenderyTransportApp\//.test(navigator.userAgent);
+    if ('serviceWorker' in navigator && !IN_APP) {
       var hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (!hadController) return;
@@ -327,7 +329,7 @@
         };
         document.body.appendChild(s);
       });
-      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/BenderyTransportApp\//.test(navigator.userAgent)) {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
           if (reg.update) reg.update().catch(function () {});
         }).catch(function (e) { console.warn('Service worker не зарегистрирован:', e); });

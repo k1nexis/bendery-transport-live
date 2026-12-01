@@ -1,7 +1,7 @@
 {
-  "run_at": "2026-12-01 20:18:31",
-  "passed": 37,
-  "total": 37,
+  "run_at": "2026-12-01 20:35:07",
+  "passed": 36,
+  "total": 36,
   "checks": [
     {
       "check": "v1.1 → 1.2.1 (reload): открылась версия 1.2.1",
@@ -182,11 +182,6 @@
       "check": "v1.2.0 → 1.2.1 (revisit): нет ошибок JavaScript после работы",
       "ok": true,
       "detail": ""
-    },
-    {
-      "check": "v1.1 → v1.2.0: контроль — поломка v1.2.0 воспроизводится (ошибка JavaScript)",
-      "ok": true,
-      "detail": "Cannot read properties of null (reading 'addEventListener')"
     }
   ]
 }
