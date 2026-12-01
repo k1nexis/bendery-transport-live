@@ -14,8 +14,83 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.2.1">
+  <link rel="stylesheet" href="styles.css?v=1.2.1" id="app-css">
+  <style>
+    .boot-banner { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 99999; max-width: 560px; margin: 0 auto;
+      background: #7a1f1f; color: #fff; border-radius: 12px; padding: 14px 16px; font: 15px/1.4 system-ui, sans-serif;
+      box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+    .boot-banner b { display: block; margin-bottom: 4px; }
+    .boot-banner button { margin-top: 10px; font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 14px;
+      background: #fff; color: #7a1f1f; cursor: pointer; }
+  </style>
+  <script>
+  /* Загрузчик и «страховка» обновлений. Встроен в страницу, поэтому работает,
+     даже если браузер держит старые копии скриптов от прошлой версии. */
+  (function () {
+    var V = '1.2.1';
+    window.BTL_EXPECTED = V;
+    var errors = [];
+    function purgeShell(all) {
+      if (!('caches' in window)) return Promise.resolve();
+      return caches.keys().then(function (keys) {
+        return Promise.all(keys.filter(function (k) {
+          return k.indexOf('btl-') === 0 && k.indexOf('tiles') < 0 && (all || k !== 'btl-v' + V + '-shell');
+        }).map(function (k) { return caches.delete(k); }));
+      }).catch(function () {});
+    }
+    function repair() {
+      var jobs = [purgeShell(true)];
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { return r.unregister(); }));
+        }).catch(function () {}));
+      }
+      return Promise.all(jobs).then(function () { location.reload(); });
+    }
+    function banner(title, text) {
+      if (window.BTL_VERSION === V && !title) return;
+      var b = document.getElementById('boot-banner');
+      if (!b) {
+        b = document.createElement('div'); b.id = 'boot-banner'; b.className = 'boot-banner'; b.setAttribute('role', 'alert');
+        (document.body || document.documentElement).appendChild(b);
+      }
+      b.innerHTML = '';
+      var h = document.createElement('b'); h.textContent = title; b.appendChild(h);
+      var p = document.createElement('span'); p.textContent = text; b.appendChild(p);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Обновить страницу';
+      btn.onclick = function () { btn.disabled = true; btn.textContent = 'Обновляем…'; repair(); };
+      b.appendChild(document.createElement('br')); b.appendChild(btn);
+    }
+    window.BTL_BOOT = {
+      version: V, errors: errors, purge: purgeShell, repair: repair, banner: banner,
+      fail: function (msg) {
+        errors.push(String(msg));
+        // одна автоматическая попытка восстановления за сеанс, дальше — кнопка
+        var key = 'btl-autorepair-' + V;
+        var tried = false; try { tried = sessionStorage.getItem(key) === '1'; sessionStorage.setItem(key, '1'); } catch (e) {}
+        if (!tried) { repair(); return; }
+        banner('Приложение не запустилось', 'Похоже, браузер держит старые файлы прошлой версии. Нажмите кнопку — кеш приложения очистится, и страница загрузится заново. Аккаунты и настройки сохранятся.');
+      }
+    };
+    window.addEventListener('error', function (e) {
+      if (window.BTL_VERSION === V || !e || !e.message) return;
+      window.BTL_BOOT.fail(e.message);
+    });
+
+    // Новый service worker взял страницу под контроль — один раз перезагружаемся,
+    // чтобы все файлы были из одной версии.
+    if ('serviceWorker' in navigator) {
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) return;
+        var key = 'btl-reloaded-' + V;
+        try { if (sessionStorage.getItem(key) === '1') return; sessionStorage.setItem(key, '1'); } catch (e) { return; }
+        location.reload();
+      });
+    }
+  })();
+  </script>
 </head>
 <body>
   <!-- ===== Вход и регистрация ===== -->
@@ -178,14 +253,14 @@
       <section class="pane prose" data-pane="help" id="help-pane">
         <h2>Как это работает</h2>
         <ol>
-          <li><b>Я здесь</b> — нажмите «Где я сейчас»: приложение определит ваше местоположение и покажет синюю точку с подписью «Я здесь». Неточно — укажите себя на карте или перетащите точку.</li>
+          <li><b>Я здесь</b> — нажмите «Где я сейчас»: приложение определит ваше местоположение и покажет синюю точку с подписью «Я здесь». Неточно — укажите себя на карте или перетащите точку. На ПК без GPS определение идёт по Wi-Fi и может занять до 20 секунд; если доступ запрещён или браузер не ответил, появится демонстрационная точка в центре и кнопка «Указать на карте».</li>
           <li><b>Цель</b> — остановка, куда вы идёте: нажмите её на карте → «Цель» или выберите из списка. Сначала подставляется ближайшая, её можно сменить.</li>
           <li>Выберите маршрут и темп, нажмите «Я успею?» — приложение сравнит ваш путь от точки «Я здесь» до цели с прибытием транспорта на эту остановку.</li>
         </ol>
         <h2>Откуда данные и что рассчитывает приложение</h2>
         <ul>
           <li><b>Карта улиц</b> — стандартная карта OpenStreetMap (резервный сервер — OSM France).</li>
-          <li><b>Остановки</b> — координаты из OpenStreetMap (© участники OSM, ODbL). Номера и направления маршрутов — по сайту администрации Бендер и справочникам; порядок остановок и линии частично приближены.</li>
+          <li><b>Остановки</b> — координаты из OpenStreetMap (© участники OSM, ODbL). Номера и направления маршрутов — по сайту администрации Бендер и справочникам; порядок остановок частично приближён. Линии проложены по улицам OpenStreetMap: без дворовых проездов, троллейбусы — по улицам с контактной сетью, по маршрутам из OSM, где они есть (например, № 5А по ул. Ермакова до «Теремка» и далее по Кишинёвской).</li>
           <li><b>Список маршрутов</b> — Решение администрации г. Бендеры № 1542 от 16.09.2026: 8 троллейбусных маршрутов (1, 1А, 2, 3, 4, 5, 5А, 19А) и 15 маршрутных такси (1, 3, 4, 5, 6, 6А, 7, 9, 9А, 10, 12, 13, 17, 20, 24), плюс льготные автобусные рейсы № 6 и 7. «А1» в поиске — это № 1А, бывший № 19 объединён с 19А.</li>
           <li><b>Расписание</b> — опубликованные графики отправлений с сайта администрации (bendery.gospmr.org, CC BY 4.0) и зимние изменения Решения № 1838 (до 01.04.2027). У части маршрутов опубликованы только первый и последний рейс и интервалы — рейсы расставлены по этим интервалам, в карточке маршрута это отмечено.</li>
           <li><b>Пробки</b> — рассчитываются приложением автоматически: время суток и день недели в Бендерах, плотность рейсов по графикам, участок дороги, центр, рынок, мост на Парканы и крупные перекрёстки. Ничего выбирать не нужно. Это расчёт по закономерностям, а не данные дорожных датчиков.</li>
@@ -230,11 +305,41 @@
 
   <noscript><p class="noscript">Для работы приложения включите JavaScript.</p></noscript>
 
-  <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/schedules.js"></script>
-  <script src="js/core.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/app.js"></script>
+  <script>
+  (function () {
+    var B = window.BTL_BOOT, V = B.version;
+    var FILES = ['vendor/leaflet/leaflet.js', 'js/data.js', 'js/schedules.js', 'js/core.js', 'js/auth.js', 'js/app.js'];
+    function cssCurrent() {
+      try { return getComputedStyle(document.documentElement).getPropertyValue('--btl-version').replace(/["'\s]/g, '') === V; } catch (e) { return true; }
+    }
+    function load() {
+      // таблица стилей из старого кеша — подгружаем свежую
+      if (!cssCurrent()) {
+        var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'styles.css?v=' + V + '&r=' + Date.now();
+        document.head.appendChild(l);
+      }
+      FILES.forEach(function (f, i) {
+        var s = document.createElement('script');
+        s.src = f + '?v=' + V; s.async = false;
+        s.onerror = function () { B.fail('Не загрузился файл ' + f); };
+        if (i === FILES.length - 1) s.onload = function () {
+          if (window.BTL_VERSION !== V) B.fail('Версия скриптов ' + (window.BTL_VERSION || 'старая') + ' вместо ' + V);
+        };
+        document.body.appendChild(s);
+      });
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          if (reg.update) reg.update().catch(function () {});
+        }).catch(function (e) { console.warn('Service worker не зарегистрирован:', e); });
+      }
+    }
+    // Сначала удаляем кеши прошлых версий (старый service worker мог отдавать из них
+    // старые скрипты к новой странице), затем грузим скрипты текущей версии.
+    var started = false;
+    function go() { if (!started) { started = true; load(); } }
+    B.purge(false).then(go, go);
+    setTimeout(go, 2500);
+  })();
+  </script>
 </body>
 </html>

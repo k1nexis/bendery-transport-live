@@ -1,0 +1,192 @@
+{
+  "run_at": "2026-12-01 20:18:31",
+  "passed": 37,
+  "total": 37,
+  "checks": [
+    {
+      "check": "v1.1 → 1.2.1 (reload): открылась версия 1.2.1",
+      "ok": true,
+      "detail": "1.2.1"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): нет ошибок JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): не больше одной автоперезагрузки",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): нет баннера об ошибке",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): сессия и аккаунт сохранились",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): «Где я сейчас» работает",
+      "ok": true,
+      "detail": "Доступ к местоположению запрещён. Разрешить: значок замка слева от адреса → «Разрешения» →"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): «Я успею?» работает",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): старые кеши удалены, кеш новой версии на месте",
+      "ok": true,
+      "detail": "['btl-tiles-v1', 'btl-v1.2.1-shell']"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (reload): нет ошибок JavaScript после работы",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): открылась версия 1.2.1",
+      "ok": true,
+      "detail": "1.2.1"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): нет ошибок JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): не больше одной автоперезагрузки",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): нет баннера об ошибке",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): сессия и аккаунт сохранились",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): «Где я сейчас» работает",
+      "ok": true,
+      "detail": "Доступ к местоположению запрещён. Разрешить: значок замка слева от адреса → «Разрешения» →"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): «Я успею?» работает",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): старые кеши удалены, кеш новой версии на месте",
+      "ok": true,
+      "detail": "['btl-tiles-v1', 'btl-v1.2.1-shell']"
+    },
+    {
+      "check": "v1.1 → 1.2.1 (revisit): нет ошибок JavaScript после работы",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): открылась версия 1.2.1",
+      "ok": true,
+      "detail": "1.2.1"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): нет ошибок JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): не больше одной автоперезагрузки",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): нет баннера об ошибке",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): сессия и аккаунт сохранились",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): «Где я сейчас» работает",
+      "ok": true,
+      "detail": "Доступ к местоположению запрещён. Разрешить: значок замка слева от адреса → «Разрешения» →"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): «Я успею?» работает",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): старые кеши удалены, кеш новой версии на месте",
+      "ok": true,
+      "detail": "['btl-tiles-v1', 'btl-v1.2.1-shell']"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (reload): нет ошибок JavaScript после работы",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): открылась версия 1.2.1",
+      "ok": true,
+      "detail": "1.2.1"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): нет ошибок JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): не больше одной автоперезагрузки",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): нет баннера об ошибке",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): сессия и аккаунт сохранились",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): «Где я сейчас» работает",
+      "ok": true,
+      "detail": "Доступ к местоположению запрещён. Разрешить: значок замка слева от адреса → «Разрешения» →"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): «Я успею?» работает",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): старые кеши удалены, кеш новой версии на месте",
+      "ok": true,
+      "detail": "['btl-tiles-v1', 'btl-v1.2.1-shell']"
+    },
+    {
+      "check": "v1.2.0 → 1.2.1 (revisit): нет ошибок JavaScript после работы",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "v1.1 → v1.2.0: контроль — поломка v1.2.0 воспроизводится (ошибка JavaScript)",
+      "ok": true,
+      "detail": "Cannot read properties of null (reading 'addEventListener')"
+    }
+  ]
+}

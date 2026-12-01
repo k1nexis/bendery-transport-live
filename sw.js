@@ -1,13 +1,16 @@
 /* Service worker «Бендеры Транспорт Live».
- * Оболочка приложения кешируется при установке и работает без сети;
+ * Оболочка приложения кешируется при установке и работает без сети.
+ * Все свои файлы берутся СНАЧАЛА ИЗ СЕТИ, кеш — только запасной вариант без сети:
+ * так новая index.html никогда не получит старые скрипты (ошибка v1.2.0).
  * тайлы карты кешируются по мере просмотра (не больше MAX_TILES).
  * Все пути относительные — работает в подпапке GitHub Pages. */
 'use strict';
 
-var VERSION = 'btl-v1.2.0';
+var VERSION = 'btl-v1.2.1';
 var SHELL_CACHE = VERSION + '-shell';
 var TILE_CACHE = 'btl-tiles-v1';
 var MAX_TILES = 800;
+var APP_V = '1.2.1'; // совпадает с ?v= в index.html
 
 var SHELL = [
   './',
@@ -34,9 +37,19 @@ var SHELL = [
   'icons/apple-touch-icon.png'
 ];
 
+// Файлы скачиваются в обход HTTP-кеша браузера (cache: 'reload'), иначе
+// GitHub Pages (max-age=600) может отдать старую копию прямо при установке.
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })
+    caches.open(SHELL_CACHE).then(function (cache) {
+      return Promise.all(SHELL.map(function (u) {
+        var url = /\.(js|css)$/.test(u) ? u + '?v=' + APP_V : u;
+        return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
+          if (!res.ok) throw new Error('Не скачан ' + u + ': ' + res.status);
+          return cache.put(url, res);
+        });
+      }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -47,6 +60,10 @@ self.addEventListener('activate', function (event) {
         .map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
+});
+
+self.addEventListener('message', function (event) {
+  if (event.data === 'skipWaiting') self.skipWaiting();
 });
 
 function isTile(url) {
@@ -62,12 +79,19 @@ function trimTiles() {
   });
 }
 
+// Запасной ответ без сети: точное совпадение, затем тот же файл без ?v=
+function fromCache(req, key) {
+  return caches.open(SHELL_CACHE).then(function (c) {
+    return c.match(key || req).then(function (hit) { return hit || c.match(key || req, { ignoreSearch: true }); });
+  });
+}
+
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
 
-  // Тайлы: сначала кеш, затем сеть (с сохранением)
+  // Тайлы карты: сначала кеш, затем сеть (с сохранением)
   if (isTile(url)) {
     event.respondWith(
       caches.open(TILE_CACHE).then(function (cache) {
@@ -85,26 +109,21 @@ self.addEventListener('fetch', function (event) {
 
   if (url.origin !== self.location.origin) return;
 
-  // Страница: сеть, при отсутствии — кеш (чтобы обновления приходили сразу)
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(SHELL_CACHE).then(function (c) { c.put('index.html', copy); });
-        return res;
-      }).catch(function () { return caches.match('index.html', { ignoreSearch: true }); })
-    );
-    return;
-  }
-
-  // Статика: кеш, в фоне обновляем из сети
+  // Страница и все свои файлы: сеть (с проверкой свежести), кеш — только без сети
+  var isNav = req.mode === 'navigate';
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) {
-        if (res && res.ok) { var copy = res.clone(); caches.open(SHELL_CACHE).then(function (c) { c.put(req, copy); }); }
+    fetch(isNav ? new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(req, { cache: 'no-cache' }))
+      .then(function (res) {
+        if (res && res.ok && res.type === 'basic') {
+          var copy = res.clone();
+          caches.open(SHELL_CACHE).then(function (c) { return c.put(isNav ? 'index.html' : req, copy); });
+        }
         return res;
-      }).catch(function () { return hit; });
-      return hit || net;
-    })
+      })
+      .catch(function () {
+        return fromCache(req, isNav ? 'index.html' : null).then(function (hit) {
+          return hit || new Response('Нет сети', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        });
+      })
   );
 });

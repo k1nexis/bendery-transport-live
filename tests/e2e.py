@@ -3,17 +3,24 @@
 
 Запуск из корня проекта:
     pip install playwright && python -m playwright install chromium
-    python3 tests/e2e.py
-Скрипт сам поднимает локальный сервер, проходит сценарии и сохраняет
-скриншоты в docs/screenshots/ и журнал в docs/e2e-report.json.
+    python3 tests/e2e.py                       # локально: сам поднимает сервер
+    python3 tests/e2e.py --base https://k1nexis.github.io/bendery-transport-live/
+                                               # те же проверки на опубликованном сайте
+Локальный прогон сохраняет скриншоты в docs/screenshots/ и журнал в docs/e2e-report.json;
+прогон с --base — в tests/live-run/ (папка не попадает в git).
 Карте нужен интернет (тайлы OpenStreetMap); остальное работает локально.
 """
-import asyncio, json, os, socket, sys, threading, time, functools, http.server
+import argparse, asyncio, json, os, socket, sys, threading, time, functools, http.server
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHOTS = os.path.join(ROOT, 'docs', 'screenshots')
+ARGS = argparse.ArgumentParser(description='Сквозные проверки «Бендеры Транспорт Live»')
+ARGS.add_argument('--base', help='адрес уже запущенного сайта (например, GitHub Pages); без него поднимается локальный сервер')
+ARGS = ARGS.parse_args()
+OUT = os.path.join(ROOT, 'tests', 'live-run') if ARGS.base else os.path.join(ROOT, 'docs')
+SHOTS = os.path.join(OUT, 'screenshots')
 os.makedirs(SHOTS, exist_ok=True)
+VERSION = '1.2.1'  # ожидаемая версия приложения
 results = []
 
 
@@ -74,7 +81,11 @@ async def force_verdict(page, want):
 
 
 async def main():
-    httpd, base = serve()
+    if ARGS.base:
+        httpd, base = None, ARGS.base if ARGS.base.endswith('/') else ARGS.base + '/'
+    else:
+        httpd, base = serve()
+    print('Адрес:', base)
     console_errors = []
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -90,6 +101,9 @@ async def main():
         await page.wait_for_selector('#auth:not([hidden])')
         await page.wait_for_timeout(500)
         await page.screenshot(path=os.path.join(SHOTS, 'desktop-1-auth.png'))
+        ver = await page.evaluate('[window.BTL_VERSION, [...document.querySelectorAll("script[src]")].map(s => s.getAttribute("src")).filter(s => s.startsWith("js/"))]')
+        check(f'загружена версия {VERSION}, все скрипты с ?v={VERSION}', ver[0] == VERSION and len(ver[1]) == 5 and all(x.endswith('?v=' + VERSION) for x in ver[1]), ver)
+        check('баннера об ошибке запуска нет', not await page.is_visible('#boot-banner'))
 
         # проверки формы
         await page.click('#tab-register')
@@ -345,7 +359,67 @@ async def main():
                 check('GPS-точка становится «Я здесь», ближайшая остановка — целью', st[0] == 'gps' and abs(st[1] - 46.8155) < 1e-6 and bool(st[2]), st)
             await ctx.close()
 
+        # геолокация: точный GPS не ответил → быстрое определение по сети; видно «Определяю…»
+        slow_geo = """(() => {
+          let calls = 0;
+          navigator.geolocation.getCurrentPosition = function (ok, err, opt) {
+            calls++; window.__geoCalls = calls;
+            if (opt && opt.enableHighAccuracy) setTimeout(() => err({ code: 3, message: 'timeout' }), 300);
+            else setTimeout(() => ok({ coords: { latitude: 46.8240, longitude: 29.4850, accuracy: 900 } }), 1500);
+          };
+        })();"""
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 800}, locale='ru-RU')
+        await ctx.add_init_script(slow_geo)
+        page = await ctx.new_page(); page.on('pageerror', lambda e: console_errors.append('geo pageerror: ' + str(e)))
+        await page.goto(base); await register(page, 'slowgeo@example.com', 'geo12345')
+        await page.click('#me-locate'); await page.wait_for_timeout(700)
+        busy = await page.inner_text('#me-status')
+        check('«Где я сейчас»: видно состояние «Определяю, где вы…»', 'Определяю' in busy and await page.is_disabled('#locate-btn'), busy.replace('\n', ' ')[:80])
+        await page.wait_for_selector('.me-dot.gps', timeout=8000)
+        calls = await page.evaluate('window.__geoCalls')
+        check('GPS не ответил вовремя → повтор с быстрым определением по сети → «Я здесь»', calls == 2, f'{calls} запроса')
+        await ctx.close()
+
+        # геолокация: браузер вообще не отвечает (как бывает на ПК) → через 20 с демо-точка и кнопка «Указать на карте»
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 800}, locale='ru-RU')
+        await ctx.add_init_script("navigator.geolocation.getCurrentPosition = function () {};")
+        page = await ctx.new_page(); page.on('pageerror', lambda e: console_errors.append('geo pageerror: ' + str(e)))
+        await page.goto(base); await register(page, 'nogeo@example.com', 'geo12345')
+        await page.click('#locate-btn')
+        await page.wait_for_selector('.me-dot.demo', timeout=25000)
+        t = await page.inner_text('#toast')
+        check('геолокация молчит → через 20 с демо-точка и понятное сообщение', '20 секунд' in t and 'демонстрационную' in t, t.replace('\n', ' ')[:120])
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-12-geo-timeout.png'))
+        await page.click('#toast .toast-act')
+        check('кнопка «Указать на карте» из уведомления включает выбор на карте', await page.evaluate('BTL.state.picking') is True)
+        await ctx.close()
+
+        if not ARGS.base:
+            # устаревшая разметка без кнопки — приложение всё равно запускается
+            ctx = await browser.new_context(viewport={'width': 1280, 'height': 800}, locale='ru-RU')
+            page = await ctx.new_page(); errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)))
+            async def strip(route):
+                r = await route.fetch(); body = await r.text()
+                await route.fulfill(response=r, body=body.replace('id="me-pick"', 'id="me-pick-old"'))
+            await page.route(base, strip)
+            await page.goto(base); await register(page, 'strip@example.com', 'strip2026')
+            check('нет элемента на странице → приложение всё равно работает', await page.is_visible('#map') and not errs and not await page.is_visible('#boot-banner'), errs[:2])
+            await ctx.close()
+
+            # скрипт приложения сломан → не «мёртвая» страница, а понятный баннер с кнопкой
+            ctx = await browser.new_context(viewport={'width': 1280, 'height': 800}, locale='ru-RU')
+            page = await ctx.new_page()
+            await page.route('**/js/app.js*', lambda route: route.fulfill(status=200, content_type='application/javascript', body='document.getElementById("nope").addEventListener("click", function(){});'))
+            await page.goto(base)
+            await page.wait_for_selector('#boot-banner', timeout=15000)
+            bt = await page.inner_text('#boot-banner')
+            check('ошибка запуска → баннер «Обновить страницу» (после одной автопопытки)', 'Обновить страницу' in bt, bt.replace('\n', ' ')[:120])
+            await page.screenshot(path=os.path.join(SHOTS, 'desktop-13-boot-error.png'))
+            await ctx.close()
+
         # ---------------- Смартфон ----------------
+
         print('Смартфон 390×844')
         ctx = await browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='ru-RU',
                                         geolocation={'latitude': 46.8270, 'longitude': 29.4860}, permissions=['geolocation'])
@@ -378,10 +452,11 @@ async def main():
         await browser.close()
 
     check('нет ошибок JavaScript в консоли', not console_errors, '; '.join(console_errors[:5]))
-    httpd.shutdown()
+    if httpd: httpd.shutdown()
     passed = sum(r['ok'] for r in results)
     report = {'run_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'passed': passed, 'total': len(results), 'checks': results}
-    with open(os.path.join(ROOT, 'docs', 'e2e-report.json'), 'w', encoding='utf-8') as f:
+    report['base'] = base
+    with open(os.path.join(OUT, 'e2e-report.json'), 'w', encoding='utf-8') as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(f'\nИтого: {passed} из {len(results)} проверок пройдено')
     return 0 if passed == len(results) else 1

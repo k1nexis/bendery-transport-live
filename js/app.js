@@ -27,6 +27,20 @@
 
   // ---------- утилиты DOM ----------
   function $(sel, root) { return (root || document).querySelector(sel); }
+  // Элемент для записи: если его нет на странице (устаревшая разметка), пишем в «пустышку»,
+  // а не роняем всё приложение
+  function $s(sel) {
+    var n = $(sel);
+    if (!n) { console.warn('Нет элемента ' + sel); n = document.createElement('div'); }
+    return n;
+  }
+  // Подписка на событие без падения всего приложения, если элемента нет на странице
+  function on(sel, evt, fn, opts) {
+    var n = $(sel);
+    if (!n) { console.warn('Нет элемента ' + sel + ' — обработчик «' + evt + '» пропущен'); return null; }
+    n.addEventListener(evt, fn, opts);
+    return n;
+  }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function el(tag, attrs, children) {
     var e = document.createElement(tag);
@@ -45,9 +59,15 @@
   function clockText(d) { var c = C.cityClock(d); return pad(c.hour) + ':' + pad(c.minute); }
 
   var toastTimer = null;
-  function toast(msg, kind, ms) {
-    var t = $('#toast');
+  function toast(msg, kind, ms, action) {
+    var t = $('#toast'); if (!t) return;
     t.textContent = msg; t.className = 'toast' + (kind ? ' ' + kind : ''); t.hidden = false;
+    if (action) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+      b.addEventListener('click', function () { t.hidden = true; action.fn(); });
+      t.appendChild(b);
+    }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, ms || 4500);
   }
@@ -111,12 +131,12 @@
 
   function setAuthMode(mode) {
     authMode = mode;
-    $('#tab-login').setAttribute('aria-selected', String(mode === 'login'));
-    $('#tab-register').setAttribute('aria-selected', String(mode === 'register'));
+    $s('#tab-login').setAttribute('aria-selected', String(mode === 'login'));
+    $s('#tab-register').setAttribute('aria-selected', String(mode === 'register'));
     $all('[data-only="register"]').forEach(function (n) { n.hidden = mode !== 'register'; });
-    $('#auth-submit').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
-    $('#auth-password').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
-    $('#auth-switch').innerHTML = mode === 'login'
+    $s('#auth-submit').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+    $s('#auth-password').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+    $s('#auth-switch').innerHTML = mode === 'login'
       ? 'Нет аккаунта? <button type="button" class="link" data-mode="register">Зарегистрироваться</button>'
       : 'Уже есть аккаунт? <button type="button" class="link" data-mode="login">Войти</button>';
     clearAuthErrors();
@@ -143,7 +163,7 @@
     list.forEach(function (u) {
       wrap.appendChild(el('button', {
         type: 'button', text: u.name ? u.name + ' · ' + u.email : u.email,
-        onclick: function () { setAuthMode('login'); $('#auth-email').value = u.email; $('#auth-password').value = ''; $('#auth-password').focus(); }
+        onclick: function () { setAuthMode('login'); $s('#auth-email').value = u.email; $s('#auth-password').value = ''; $s('#auth-password').focus(); }
       }));
     });
   }
@@ -153,24 +173,24 @@
       var b = e.target.closest('[data-mode]');
       if (b && $('#auth').contains(b)) setAuthMode(b.getAttribute('data-mode'));
     });
-    $('#pw-toggle').addEventListener('click', function () {
+    on('#pw-toggle', 'click', function () {
       var i = $('#auth-password');
       var show = i.type === 'password';
       i.type = show ? 'text' : 'password';
       this.textContent = show ? 'Скрыть' : 'Показать';
       this.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
     });
-    $('#auth-form').addEventListener('submit', function (e) {
+    on('#auth-form', 'submit', function (e) {
       e.preventDefault();
       clearAuthErrors();
-      var email = $('#auth-email').value.trim();
-      var pass = $('#auth-password').value;
+      var email = $s('#auth-email').value.trim();
+      var pass = $s('#auth-password').value;
       if (!C.validateEmail(email)) return showAuthError('email', 'Введите корректный email, например ivan@mail.ru');
       if (pass.length < Auth.MIN_PASSWORD) return showAuthError('password', 'Пароль должен быть не короче ' + Auth.MIN_PASSWORD + ' символов');
-      if (authMode === 'register' && pass !== $('#auth-password2').value) return showAuthError('password2', 'Пароли не совпадают');
+      if (authMode === 'register' && pass !== $s('#auth-password2').value) return showAuthError('password2', 'Пароли не совпадают');
       var btn = $('#auth-submit');
       btn.disabled = true; btn.textContent = authMode === 'login' ? 'Проверяем…' : 'Создаём…';
-      var p = authMode === 'login' ? Auth.login(email, pass) : Auth.register(email, pass, $('#auth-name').value);
+      var p = authMode === 'login' ? Auth.login(email, pass) : Auth.register(email, pass, $s('#auth-name').value);
       p.then(function (session) {
         $('#auth-form').reset();
         enterApp(session, authMode === 'register');
@@ -198,9 +218,9 @@
     $('#app').hidden = false;
     document.title = 'Бендеры Транспорт Live';
     var name = session.name || session.email.split('@')[0];
-    $('#avatar-letter').textContent = name.charAt(0).toUpperCase();
-    $('#profile-name').textContent = name;
-    $('#profile-email').textContent = session.email;
+    $s('#avatar-letter').textContent = name.charAt(0).toUpperCase();
+    $s('#profile-name').textContent = name;
+    $s('#profile-email').textContent = session.email;
     startApp();
     toast(isNew ? 'Аккаунт создан. Добро пожаловать, ' + name + '!' : 'Вы вошли как ' + session.email);
   }
@@ -665,45 +685,79 @@
   function setPicking(on) {
     state.picking = !!on;
     var b = $('#me-pick');
-    b.setAttribute('aria-pressed', String(state.picking));
-    b.classList.toggle('is-on', state.picking);
-    b.textContent = state.picking ? 'Коснитесь карты…' : 'Указать на карте';
-    $('#map').classList.toggle('is-picking', state.picking);
+    if (b) {
+      b.setAttribute('aria-pressed', String(state.picking));
+      b.classList.toggle('is-on', state.picking);
+      b.textContent = state.picking ? 'Коснитесь карты…' : 'Указать на карте';
+    }
+    var m = $('#map'); if (m) m.classList.toggle('is-picking', state.picking);
     if (state.picking) { toast('Коснитесь карты там, где вы сейчас находитесь.'); openSheet('collapsed'); }
   }
 
+  /**
+   * «Где я сейчас»: сначала точное определение (GPS), при тайм-ауте или ошибке — быстрое
+   * по сети (Wi-Fi/IP, так работают ПК без GPS), при запрете или неудаче — демонстрационная
+   * точка в центре с подсказкой «Указать на карте». Кнопка никогда не «молчит».
+   */
+  var locating = null;
   function locateMe(then) {
-    var btns = [$('#locate-btn'), $('#me-locate')];
-    btns.forEach(function (b) { b.classList.add('is-busy'); b.disabled = true; });
-    function done() { btns.forEach(function (b) { b.classList.remove('is-busy'); b.disabled = false; }); }
+    if (locating) { toast('Уже определяю, где вы… Можно не ждать и указать себя на карте.', null, 5000, { label: 'Указать на карте', fn: function () { setPicking(true); } }); return; }
+    var btns = [$('#locate-btn'), $('#me-locate')].filter(Boolean);
+    var run = locating = { done: false };
+    btns.forEach(function (b) { b.classList.add('is-busy'); b.disabled = true; b.setAttribute('aria-busy', 'true'); });
     setPicking(false);
+    var box = $('#me-status');
+    if (box) { box.className = 'me-status locating'; box.innerHTML = '<i class="spin" aria-hidden="true"></i><span><b>Определяю, где вы…</b><small>Разрешите доступ к местоположению, если браузер спросит. На ПК без GPS это может занять до 20 секунд.</small></span>'; }
+    toast('Определяю ваше местоположение…', null, 20000);
+    var watchdog = setTimeout(function () { finish(null, 'Браузер не ответил за 20 секунд.'); }, 20000);
 
-    function fallback(reason) {
-      done();
-      var p = C.DEMO_POINT;
-      var s = setMyPosition({ lat: p.lat, lng: p.lng, accuracy: 60, source: 'demo', label: p.label }, true);
-      toast(reason + ' Показываем демонстрационную точку «Я здесь»: ' + p.label + '. Можно указать себя на карте или перетащить точку.'
-        + (s ? ' Цель — ближайшая остановка «' + STOPS[s.id].name + '».' : ''), 'warn', 8000);
+    function finish(pos, reason) {
+      if (run.done) return;
+      run.done = true; locating = null; clearTimeout(watchdog);
+      btns.forEach(function (b) { b.classList.remove('is-busy'); b.disabled = false; b.removeAttribute('aria-busy'); });
+      if (pos) {
+        var s = setMyPosition(pos, true);
+        toast('Вы здесь: точность ± ' + Math.round(pos.accuracy) + ' м.' + (s ? ' Цель — ближайшая остановка «' + STOPS[s.id].name + '», ' + C.formatDistance(s.d) + '. Можно выбрать другую.' : ''));
+      } else {
+        var p = C.DEMO_POINT;
+        var d = setMyPosition({ lat: p.lat, lng: p.lng, accuracy: 60, source: 'demo', label: p.label }, true);
+        toast(reason + ' Показываем демонстрационную точку «Я здесь»: ' + p.label + '.'
+          + (d ? ' Цель — ближайшая остановка «' + STOPS[d.id].name + '».' : '') + ' Укажите себя на карте или перетащите точку.',
+          'warn', 12000, { label: 'Указать на карте', fn: function () { setPicking(true); } });
+      }
       if (then) then();
     }
-
-    if (!('geolocation' in navigator)) return fallback('Геолокация недоступна в этом браузере.');
-    navigator.geolocation.getCurrentPosition(function (g) {
+    function accept(g) {
       var pos = { lat: g.coords.latitude, lng: g.coords.longitude, accuracy: g.coords.accuracy || 50, source: 'gps' };
       if (!C.isNearCity(pos)) {
         var km = C.distance(pos, C.CITY_CENTER) / 1000;
-        return fallback('Вы примерно в ' + (km >= 10 ? Math.round(km) : km.toFixed(1).replace('.', ',')) + ' км от Бендер.');
+        return finish(null, 'Вы примерно в ' + (km >= 10 ? Math.round(km) : km.toFixed(1).replace('.', ',')) + ' км от Бендер.');
       }
-      done();
-      var s = setMyPosition(pos, true);
-      toast('Вы здесь: точность ± ' + Math.round(pos.accuracy) + ' м.' + (s ? ' Цель — ближайшая остановка «' + STOPS[s.id].name + '», ' + C.formatDistance(s.d) + '. Можно выбрать другую.' : ''));
-      if (then) then();
-    }, function (err) {
-      var msg = err && err.code === 1 ? 'Доступ к геолокации запрещён.'
-        : err && err.code === 3 ? 'Не удалось определить место за 10 секунд.'
-        : 'Координаты сейчас недоступны.';
-      fallback(msg);
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+      finish(pos);
+    }
+    function deniedText() {
+      return 'Доступ к местоположению запрещён. Разрешить: значок замка слева от адреса → «Разрешения» → «Расположение»'
+        + (/Windows/.test(navigator.userAgent) ? '; в Windows ещё «Параметры» → «Конфиденциальность» → «Расположение».' : '.');
+    }
+
+    if (!('geolocation' in navigator)) return finish(null, 'Геолокация недоступна в этом браузере.');
+    if (window.isSecureContext === false) return finish(null, 'Геолокация работает только по https.');
+
+    function attempt(high) {
+      try {
+        navigator.geolocation.getCurrentPosition(accept, function (err) {
+          if (run.done) return;
+          if (err && err.code === 1) return finish(null, deniedText());
+          if (high) return attempt(false); // GPS не ответил — пробуем быстрое определение по сети
+          finish(null, err && err.code === 3 ? 'Не удалось определить место вовремя.' : 'Координаты сейчас недоступны (на ПК может быть выключена служба расположения).');
+        }, high ? { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 } : { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+      } catch (e) { finish(null, 'Геолокация не сработала.'); }
+    }
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then(function (st) {
+        if (st.state === 'denied') finish(null, deniedText()); else attempt(true);
+      }, function () { attempt(true); });
+    } else attempt(true);
   }
 
   function nearestStop(pos) {
@@ -734,7 +788,7 @@
     state.prefs.targetAuto = !!(id && auto);
     state.pickedVehicle = null;
     state.lastCheck = null;
-    $('#target-stop').value = id || '';
+    $s('#target-stop').value = id || '';
     renderTargetHint();
     savePrefs(); refreshStops(); renderRouteSelect(); updateTrip(); hideResult();
     if (id) {
@@ -863,7 +917,7 @@
     }
     if (!dest) {
       toast('Выберите цель: нажмите остановку на карте → «Цель» или выберите её в списке.', 'warn');
-      openSheet('half'); $('#target-stop').focus();
+      openSheet('half'); $s('#target-stop').focus();
       return;
     }
     var walk = walkPlan();
@@ -1098,7 +1152,7 @@
     if (!box) return;
     box.innerHTML = '';
     var t = now();
-    var q = ($('#route-search') && $('#route-search').value) || '';
+    var q = ($('#route-search') && $s('#route-search').value) || '';
     var shown = 0;
     ['trolleybus', 'minibus', 'bus'].forEach(function (type) {
       if (!typeVisible(type)) return;
@@ -1139,8 +1193,8 @@
   function openSheet(s) {
     if (window.innerWidth >= 900) return;
     state.sheet = s;
-    $('#panel').setAttribute('data-state', s);
-    $('#app').setAttribute('data-sheet', s);
+    $s('#panel').setAttribute('data-state', s);
+    $s('#app').setAttribute('data-sheet', s);
   }
 
   function initPanel() {
@@ -1153,13 +1207,13 @@
         if (tab === 'routes') renderRouteList();
       });
     });
-    $('#panel-handle').addEventListener('click', function () {
+    on('#panel-handle', 'click', function () {
       openSheet(state.sheet === 'collapsed' ? 'half' : (state.sheet === 'half' ? 'full' : 'collapsed'));
     });
     // свайп шторки
     var startY = null, startState = null;
-    $('#panel-handle').addEventListener('touchstart', function (e) { startY = e.touches[0].clientY; startState = state.sheet; }, { passive: true });
-    $('#panel-handle').addEventListener('touchend', function (e) {
+    on('#panel-handle', 'touchstart', function (e) { startY = e.touches[0].clientY; startState = state.sheet; }, { passive: true });
+    on('#panel-handle', 'touchend', function (e) {
       if (startY === null) return;
       var dy = e.changedTouches[0].clientY - startY; startY = null;
       if (Math.abs(dy) < 24) return;
@@ -1167,23 +1221,23 @@
       openSheet(order[Math.max(0, Math.min(2, i + (dy < 0 ? 1 : -1)))]);
       e.preventDefault();
     });
-    $('#panel').addEventListener('transitionend', function () { if (map) map.invalidateSize(); });
+    on('#panel', 'transitionend', function () { if (map) map.invalidateSize(); });
 
     $all('.chip[data-filter]').forEach(function (c) { c.addEventListener('click', function () { setFilter(c.getAttribute('data-filter')); }); });
     $all('.segmented [data-pace]').forEach(function (b) { b.addEventListener('click', function () { setPace(b.getAttribute('data-pace')); if (state.lastCheck) checkCatch(); }); });
-    $('#target-stop').addEventListener('change', function () { setTarget(this.value, true); });
-    $('#clear-target').addEventListener('click', function () { setTarget(null); });
-    $('#route-select').addEventListener('change', function () {
+    on('#target-stop', 'change', function () { setTarget(this.value, true); });
+    on('#clear-target', 'click', function () { setTarget(null); });
+    on('#route-select', 'change', function () {
       state.prefs.route = this.value; state.pickedVehicle = null; savePrefs();
       var rid = this.value.split(':')[0];
       setHighlight(this.value === 'auto' ? null : rid, false);
       hideResult(); updateTrip();
     });
-    $('#check-btn').addEventListener('click', checkCatch);
-    $('#route-search').addEventListener('input', renderRouteList);
-    $('#locate-btn').addEventListener('click', function () { locateMe(); });
-    $('#me-locate').addEventListener('click', function () { locateMe(); });
-    $('#me-pick').addEventListener('click', function () { setPicking(!state.picking); });
+    on('#check-btn', 'click', checkCatch);
+    on('#route-search', 'input', renderRouteList);
+    on('#locate-btn', 'click', function () { locateMe(); });
+    on('#me-locate', 'click', function () { locateMe(); });
+    on('#me-pick', 'click', function () { setPicking(!state.picking); });
 
     // профиль
     var menu = $('#profile-menu'), pbtn = $('#profile-btn');
@@ -1191,13 +1245,13 @@
     pbtn.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; pbtn.setAttribute('aria-expanded', String(!menu.hidden)); });
     document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); $('#install-dialog').hidden = true; if (state.picking) setPicking(false); } });
-    $('#menu-logout').addEventListener('click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); });
-    $('#menu-switch').addEventListener('click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); setAuthMode('login'); toast('Выберите аккаунт или войдите в другой.'); });
-    $('#menu-help').addEventListener('click', function () { closeMenu(); openSheet('full'); $('.ptab[data-tab="help"]').click(); });
-    $('#menu-install').addEventListener('click', function () { closeMenu(); openInstall(); });
-    $('#install-close').addEventListener('click', function () { $('#install-dialog').hidden = true; });
-    $('#install-dialog').addEventListener('click', function (e) { if (e.target === this) this.hidden = true; });
-    $('#install-now').addEventListener('click', function () {
+    on('#menu-logout', 'click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); });
+    on('#menu-switch', 'click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); setAuthMode('login'); toast('Выберите аккаунт или войдите в другой.'); });
+    on('#menu-help', 'click', function () { closeMenu(); openSheet('full'); $('.ptab[data-tab="help"]').click(); });
+    on('#menu-install', 'click', function () { closeMenu(); openInstall(); });
+    on('#install-close', 'click', function () { $('#install-dialog').hidden = true; });
+    on('#install-dialog', 'click', function (e) { if (e.target === this) this.hidden = true; });
+    on('#install-now', 'click', function () {
       if (!deferredInstall) return;
       deferredInstall.prompt();
       deferredInstall.userChoice.then(function (c) {
@@ -1205,7 +1259,7 @@
         deferredInstall = null; $('#install-dialog').hidden = true;
       });
     });
-    window.addEventListener('resize', function () { if (window.innerWidth >= 900) { $('#panel').setAttribute('data-state', 'half'); $('#app').removeAttribute('data-sheet'); } });
+    window.addEventListener('resize', function () { if (window.innerWidth >= 900) { $s('#panel').setAttribute('data-state', 'half'); $s('#app').removeAttribute('data-sheet'); } });
   }
 
   // ---------- установка ярлыка (PWA) ----------
@@ -1216,7 +1270,7 @@
   function openInstall() {
     var d = $('#install-dialog');
     $('#install-now').hidden = !deferredInstall;
-    $('#install-lead').textContent = isStandalone()
+    $s('#install-lead').textContent = isStandalone()
       ? 'Приложение уже открыто как ярлык. Его можно добавить и на другие устройства:'
       : 'Добавьте приложение на рабочий стол или главный экран — оно будет открываться отдельным окном, как обычное приложение.';
     d.hidden = false;
@@ -1238,7 +1292,7 @@
 
   function tick() {
     var t = now();
-    $('#city-time').textContent = clockText(t);
+    $s('#city-time').textContent = clockText(t);
     syncFleet();
     renderArrivals();
     if (openPopup) {
@@ -1257,9 +1311,9 @@
 
   function updateTraffic() {
     var tr = C.cityTraffic(now());
-    $('#traffic-dot').style.background = tr.color;
-    $('#traffic-score').innerHTML = '<span class="tl">Пробки </span>' + tr.score + '/10 · ' + esc(tr.label);
-    $('#traffic-label').textContent = tr.period + (timeOverridden ? ' · время задано' : '') + ' · рассчитано автоматически';
+    $s('#traffic-dot').style.background = tr.color;
+    $s('#traffic-score').innerHTML = '<span class="tl">Пробки </span>' + tr.score + '/10 · ' + esc(tr.label);
+    $s('#traffic-label').textContent = tr.period + (timeOverridden ? ' · время задано' : '') + ' · рассчитано автоматически';
     $('#traffic-chip').title = 'Пробки: ' + tr.label + ' (' + tr.score + '/10), ' + tr.period + '. Приложение рассчитывает загрузку само: время суток и день недели, плотность рейсов по графикам, участки дорог, центр, рынок, мост на Парканы.';
     drawTraffic();
     if ($('.pane[data-pane="routes"]').classList.contains('is-active')) renderRouteList();
@@ -1292,22 +1346,24 @@
       // центр города (Лазо — Суворова — рынок) в видимой части, не под панелью
       map.fitBounds([[46.808, 29.462], [46.846, 29.492]], Object.assign(fitOptions(15), { animate: false }));
     }, 80);
-    $('#build-info').textContent = 'Данные маршрутов собраны ' + DATA.generated + '. Маршрутов на карте: ' + ROUTES.length + ' (8 троллейбусных, 15 маршрутных такси, 2 льготных автобусных), остановок: ' + STOP_IDS.length + '. Версия приложения ' + APP_VERSION + '.';
+    $s('#build-info').textContent = 'Данные маршрутов собраны ' + DATA.generated + '. Маршрутов на карте: ' + ROUTES.length + ' (8 троллейбусных, 15 маршрутных такси, 2 льготных автобусных), остановок: ' + STOP_IDS.length + '. Версия приложения ' + APP_VERSION + '.';
   }
 
-  var APP_VERSION = '1.2.0';
+  var APP_VERSION = '1.2.1';
 
   // ---------- запуск ----------
-  initAuth();
-  initPanel();
-  var session = Auth.current();
-  if (session) enterApp(session, false); else showAuth();
-
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Service worker не зарегистрирован:', e); });
-    });
+  // Ошибка при запуске не оставляет «мёртвую» страницу: показываем понятное сообщение.
+  try {
+    initAuth();
+    initPanel();
+    var session = Auth.current();
+    if (session) enterApp(session, false); else showAuth();
+  } catch (e) {
+    console.error(e);
+    if (window.BTL_BOOT) window.BTL_BOOT.banner('Ошибка запуска приложения', 'Попробуйте обновить страницу. Если не поможет — откройте её в другом браузере. (' + (e && e.message || e) + ')');
+    else toast('Ошибка запуска приложения: ' + (e && e.message || e) + '. Обновите страницу.', 'warn', 20000);
   }
+  window.BTL_VERSION = APP_VERSION;
 
   // Доступ для автотестов и отладки из консоли
   window.BTL = {

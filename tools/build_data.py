@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Сборка js/data.js из снимка остановок OpenStreetMap и дорожной геометрии OSRM.
+"""Сборка js/data.js из снимков OpenStreetMap: остановки, дороги и отношения маршрутов.
 
 Запуск (нужен интернет только для этого шага; приложению сборка не требуется):
     python3 tools/build_data.py
 Источники: остановки — OpenStreetMap (© участники OSM, ODbL), снимок в tools/osm-stops-snapshot.json;
-линии по дорогам — публичный демо-сервер OSRM (router.project-osrm.org) по данным OSM.
+линии по улицам — собственный маршрутизатор по снимку дорог OSM (tools/osm-roads-snapshot.json),
+с приоритетом улиц из OSM-отношений маршрутов и контактной сети троллейбуса. Сеть для сборки не нужна;
+обновить снимки: python3 tools/fetch_osm.py
 Порядок остановок составлен вручную по описаниям направлений (см. DATA_SOURCES.md) и приближён.
 """
 import json, math, os, sys, time, urllib.request
@@ -76,6 +78,8 @@ STOPS = {
   "unikum": ("Уникум", 46.89059, 29.46357, 6015468025),
   "gbi3": ("Завод ЖБИ № 3", 46.89108, 29.4582, 6015468023),
   "tim": ("Завод ТИМ", 46.90101, 29.45113, 4128290191),
+  "tirasp_c": ("Тираспольская ул. / Автовокзал (к центру)", 46.82868, 29.48648, 1464998740),
+  "teremok": ("Теремок (ул. Ермакова)", 46.84476, 29.4575, 4400844329),
   "parkany": ("Парканы-1", 46.8348, 29.50899, 1464998729),
   # стороны дорог «к центру» для кольцевых маршрутов (другие узлы OSM той же остановки)
   "solnech_c": ("ТЦ «Солнечный» (к центру)", 46.84407, 29.4686, 4391686358),
@@ -85,7 +89,7 @@ STOPS = {
   "matsneva": ("ул. Мацнева", 46.8554, 29.46176, 6974671585),
   "leningr": ("ул. Ленинградская", 46.85513, 29.46441, 6966747985),
   "tehtech": ("Технологический техникум (Шёлковый)", 46.78559, 29.48843, 4073909819),
-  "bendery1": ("Вокзал Бендеры-1", 46.82714, 29.47141, None),
+  "bendery1": ("Вокзал Бендеры-1", 46.82736, 29.47287, None),
   "bor_m9": ("Борисовка — конечная № 9", 46.82925, 29.45803, 4162821298),
   "slav23": ("ул. Славянская, 23 (конечная № 9А)", 46.84068, 29.44111, None),
   "salut": ("Борисовка — конечная № 17 (маг. «Салют»)", 46.82592, 29.43815, 4997938753),
@@ -112,14 +116,14 @@ ROUTES = [
        stops=["lazo","lenina","mag10","pervomay","yuzhny","pobedy","leninsky"],
        basis="Направление и график: bendery.gospmr.org; остановки: OSM relation 1788300"),
   dict(id="t4", type="trolleybus", ref="4", name="Кольцо: Лазо — Ечина — Бендерского Восстания — Кишинёвская — Лазо", loop=True,
-       stops=["lazo","mag10","druzhba","nekrasova","echina","roddom","bolnica","teplo","poly","boerz","hmeln","kishin","school9","solnech","dnestr","azs","pamyatnik","tirasp"],
+       stops=["lazo","mag10","druzhba","nekrasova","echina","roddom","bolnica","teplo","poly","boerz","hmeln","kishin","school9","solnech","dnestr","azs","pamyatnik","tirasp_c"],
        basis="Коридор: transphoto.org/city/118; график: bendery.gospmr.org; остановки: OSM relation 1788341"),
   dict(id="t5", type="trolleybus", ref="5", name="Кольцо: Лазо — Кишинёвская — 50 лет ВЛКСМ — Ечина — Лазо", loop=True,
        stops=["lazo","tirasp","pamyatnik","azs","dnestr","solnech","zoi","school9","kishin","hmeln","tornado","vlksm","poly","teplo","bolnica","roddom","echina","nekrasova","druzhba","mag10"],
        basis="Коридор: transphoto.org/city/118; график: bendery.gospmr.org; остановки: OSM relation 1788408"),
-  dict(id="t5a", type="trolleybus", ref="5А", name="Кольцо: Лазо — Кишинёвская — 50 лет ВЛКСМ — Крянгэ — Старого — Лазо", loop=True,
-       stops=["lazo","tirasp","pamyatnik","azs","dnestr","solnech","zoi","school9","kishin","hmeln","tornado","vlksm","borisrynok","kryange","roddom_w","roddom","echina","nekrasova","druzhba","mag10"],
-       basis="Коридор: transphoto.org/city/118 (как № 5, далее Крянгэ — Старого); график: bendery.gospmr.org"),
+  dict(id="t5a", type="trolleybus", ref="5А", name="Кольцо: Лазо — Солнечный — Ермакова (Теремок) — Кишинёвская — Крянгэ — Лазо", loop=True,
+       stops=["lazo","pamyatnik","azs","dnestr","solnech","zoi","teremok","school9","kishin","hmeln","tornado","vlksm","borisrynok","kryange","teplo","bolnica","roddom","echina","druzhba","pervomay","mag10","lenina"],
+       basis="Порядок остановок и улицы: OSM relation 9440249 (по ул. Ермакова до Теремка, затем по Кишинёвской); коридор: transphoto.org/city/118; график: bendery.gospmr.org"),
   dict(id="t19a", type="trolleybus", ref="19А", name="ул. Лазо — Парканы — Тирасполь (РКБ)", loop=False,
        stops=["lazo","tirasp","parkany","tir_sheriff","tir_borod","tir_rynok","tir_rkb"],
        basis="Коридор: transphoto.org/city/117, bendery.tv (объединение с № 19); график: bendery.gospmr.org; точки в Тирасполе приближены"),
@@ -134,7 +138,7 @@ ROUTES = [
        stops=["rynok","lenina","moskov","pervomay_w","nekrasova","yuzhny","pobedy","konserv","mechta","school20","ulybka","giska_pol","giska"],
        basis="Маршрут: Решение № 1542 (МУП «БТУ»); остановки: OSM relation 9439853; график: Решение № 1838"),
   dict(id="m5", type="minibus", ref="5", name="Кольцо: Бендеры-1 — Ленинский — Борисовка — Солнечный — рынок", loop=True,
-       stops=["bendery1","moskov","luch","druzhba","nekrasova","echina","roddom_w","kryange","vlksm","tornado","hmeln","kishin","school9","solnech","dnestr","azs_c","pamyatnik_c","tirasp","yubil","lazo","rynok"],
+       stops=["bendery1","moskov","luch","druzhba","nekrasova","echina","roddom_w","kryange","vlksm","tornado","hmeln","kishin","school9","solnech","dnestr","azs_c","pamyatnik_c","tirasp_c","yubil","lazo","rynok"],
        basis="Маршрут: Решение № 1542; коридор: i-pmr.com (справочный); зимний график: Решение № 1838"),
   dict(id="m6", type="minibus", ref="6", name="Центральный рынок — с. Протягайловка", loop=False,
        stops=["rynok","lenina","moskov","luch","pervomay_w","nekrasova","echina","roddom_w","protyag_f","protyag"],
@@ -185,66 +189,169 @@ def dist(a, b):
     h = math.sin(dp/2)**2 + math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
     return 2*R*math.asin(math.sqrt(h))
 
-CACHE_PATH = os.path.join(HERE, ".osrm-cache.json")
-CACHE = json.load(open(CACHE_PATH)) if os.path.exists(CACHE_PATH) else {}
+# ---------------------------------------------------------------------------
+#  Привязка к улицам: собственный маршрутизатор по снимку дорог OSM
+#  (tools/osm-roads-snapshot.json, скачивается tools/fetch_osm.py).
+#  Почему не OSRM: публичный OSRM ищет кратчайший путь для легковой машины
+#  и срезал углы через дворы и проезды (v1.2: № 5А шёл дворами южнее ул. Ермакова).
+#  Здесь:  * дворовые проезды (service), жилые зоны и частные дороги исключены;
+#          * магистральные улицы дешевле жилых;
+#          * троллейбусы держатся улиц с контактной сетью (trolley_wire в OSM);
+#          * если в OSM есть отношение маршрута, его улицы сильно предпочтительнее.
+# ---------------------------------------------------------------------------
+import heapq
 
-def cached_get(url, what):
-    if url in CACHE: return CACHE[url]
-    req = urllib.request.Request(url, headers={"User-Agent": "BenderyTransportLive-build/1.0"})
-    for attempt in range(6):
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                d = json.load(r)
-            if d.get("code") == "Ok":
-                CACHE[url] = d
-                json.dump(CACHE, open(CACHE_PATH, "w"))
-                return d
-        except Exception as e:
-            print("  OSRM retry", what, attempt, e, file=sys.stderr)
-        time.sleep(2 + attempt * 3)
-    raise SystemExit("OSRM недоступен")
+# OSM-отношения маршрутов (направления «туда» и «обратно»), снимок tools/osm-route-relations.json
+OSM_RELATIONS = {
+  "t1": [1785865, 1785866], "t1a": [1785865, 1785866], "t2": [1787239, 1787240], "t3": [1788300, 1788301],
+  "t4": [1788341, 1788342], "t5": [1788408, 1788409], "t5a": [9440249], "t19a": [1789231, 1789230],
+  "m4": [9439853, 9439852], "m6": [9441900, 9441899], "m6a": [9441900, 9441899], "b6": [9441900, 9441899],
+  "m7": [6147879], "b7": [6147879], "m24": [6572080],
+}
+CLASS_COST = {"trunk": 1.0, "primary": 1.0, "secondary": 1.05, "tertiary": 1.15, "trunk_link": 1.0, "primary_link": 1.0,
+              "secondary_link": 1.05, "tertiary_link": 1.15, "motorway": 1.0, "motorway_link": 1.0, "unclassified": 1.4,
+              "road": 1.6, "residential": 1.9, "busway": 1.0, "service": 1.9}
 
-def osrm(points, full=True):
-    coords = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in points)
-    ov = "full&geometries=geojson" if full else "false"
-    d = cached_get(f"https://router.project-osrm.org/route/v1/driving/{coords}?overview={ov}&continue_straight=false", "route")
-    if not full: return d["routes"][0]["legs"]
-    return [(c[1], c[0]) for c in d["routes"][0]["geometry"]["coordinates"]]
+ROADS = json.load(open(os.path.join(HERE, "osm-roads-snapshot.json")))
+RELS = json.load(open(os.path.join(HERE, "osm-route-relations.json")))
+NODES = {int(k): tuple(v) for k, v in ROADS["nodes"].items()}
 
-def osrm_table(src, dst):
-    coords = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in src + dst)
-    si = ";".join(str(i) for i in range(len(src)))
-    di = ";".join(str(len(src) + i) for i in range(len(dst)))
-    d = cached_get(f"https://router.project-osrm.org/table/v1/driving/{coords}"
-                   f"?sources={si}&destinations={di}&annotations=distance", "table")
-    return d["distances"]
-
-def candidates(p):
-    """Сама остановка и точки в 25/50 м вокруг: так маршрутизатор может выбрать
-    нужную сторону разделённой дороги или полосу нужного направления."""
-    out = [(p, 0.0)]
-    for r in (25, 50):
-        for k in range(8):
-            a = k * math.pi / 4
-            out.append(((p[0] + r * math.cos(a) / 110540, p[1] + r * math.sin(a) / (111320 * math.cos(math.radians(p[0])))), float(r)))
+def _edges():
+    out = []  # (from, to, length_m, way_id, tags)
+    for wid, tags, nds in ROADS["ways"]:
+        if tags.get("access") in ("private", "no") and tags.get("psv") not in ("yes", "designated") and tags.get("bus") not in ("yes", "designated"):
+            continue
+        if tags.get("highway") == "service" and not (tags.get("trolley_wire") or tags.get("psv") in ("yes", "designated") or tags.get("bus") in ("yes", "designated")):
+            continue
+        ow = tags.get("oneway")
+        if tags.get("oneway:psv") == "no" or tags.get("oneway:bus") == "no": ow = "no"
+        if tags.get("junction") in ("roundabout", "circular") and ow is None: ow = "yes"
+        for i in range(len(nds) - 1):
+            u, v = nds[i], nds[i + 1]
+            if u not in NODES or v not in NODES: continue
+            L = dist(NODES[u], NODES[v])
+            if ow != "-1": out.append((u, v, L, wid, tags))
+            if ow not in ("yes", "1", "true", "-1"): out.append((v, u, L, wid, tags))
     return out
 
-def waypoints(pts, loop):
-    """Выбор точек привязки (Витерби): минимум суммарного пути по дорогам плюс штраф за смещение."""
-    cands = [candidates(p) for p in pts]
-    cost = [c[1] * 3 for c in cands[0]]; back = []
+EDGES = _edges()
+GRAPH_NODES = sorted({e[0] for e in EDGES} | {e[1] for e in EDGES})
+
+def graph_for(route):
+    rel_ways = set()
+    for rid in OSM_RELATIONS.get(route["id"], []):
+        rel_ways.update(RELS[str(rid)]["ways"])
+    trolley = route["type"] == "trolleybus"
+    adj = {}
+    for u, v, L, wid, tags in EDGES:
+        c = CLASS_COST.get(tags.get("highway"), 2.0)
+        if trolley and not tags.get("trolley_wire"): c *= 3.0
+        if wid in rel_ways: c *= 0.4
+        adj.setdefault(u, []).append((v, L * c, L))
+    return adj
+
+def _project(p, a, b):
+    kx = 111320 * math.cos(math.radians(p[0])); ky = 110540
+    bx, by = (b[1] - a[1]) * kx, (b[0] - a[0]) * ky; px, py = (p[1] - a[1]) * kx, (p[0] - a[0]) * ky
+    L = bx * bx + by * by
+    t = 0.0 if L == 0 else max(0.0, min(1.0, (px * bx + py * by) / L))
+    return t, (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+_VID = [0]
+def snap_candidates(p, adj, k=6, radius=60):
+    """Проекции остановки на ближайшие участки улиц (по одной на улицу OSM).
+    Точка проекции становится временным узлом графа: так остановка на магистрали
+    привязывается к самой магистрали, а не к узлу соседнего переулка."""
+    best = {}
+    for u, v, L, wid, tags in EDGES:
+        a, b = NODES[u], NODES[v]
+        if min(a[0], b[0]) - 0.001 > p[0] or max(a[0], b[0]) + 0.001 < p[0] or min(a[1], b[1]) - 0.0014 > p[1] or max(a[1], b[1]) + 0.0014 < p[1]:
+            continue
+        t, q = _project(p, a, b)
+        d = dist(p, q)
+        if d <= radius and (wid not in best or d < best[wid][0] - 0.01):
+            best[wid] = (d, u, v, t, q)
+    out = []
+    for d, u, v, t, q in sorted(best.values())[:k]:
+        _VID[0] -= 1; x = _VID[0]; NODES[x] = q
+        # временные рёбра u→x→v (и обратно, если улица двусторонняя) с той же «ценой» за метр
+        for (a, bb) in ((u, v), (v, u)):
+            e = [w for w in adj.get(a, ()) if w[0] == bb]
+            if not e: continue
+            _, wcost, L = e[0]; f = wcost / L if L else 1.0
+            l1 = dist(NODES[a], q); l2 = dist(q, NODES[bb])
+            adj.setdefault(a, []).append((x, l1 * f, l1)); adj.setdefault(x, []).append((bb, l2 * f, l2))
+        out.append((d, x))
+    if not out:  # точка в стороне от улиц (приближённая конечная) — ближайший узел вообще
+        out = [min(((dist(p, NODES[n]), n) for n in GRAPH_NODES))]
+    return out
+
+def route_line(route, pts):
+    """Витерби по остановкам: одна многоисточниковая «Дейкстра» на каждый перегон."""
+    adj = graph_for(route)
+    cands = [snap_candidates(p, adj) for p in pts]
+    cost = {n: off * 4 for off, n in cands[0]}
+    legs = []
     for i in range(1, len(pts)):
-        m = osrm_table([c[0] for c in cands[i-1]], [c[0] for c in cands[i]])
-        new, bk = [], []
-        for j, (q, off) in enumerate(cands[i]):
-            best = min(range(len(cands[i-1])), key=lambda k: cost[k] + (m[k][j] if m[k][j] is not None else 1e9))
-            new.append(cost[best] + (m[best][j] or 1e9) + off * 3); bk.append(best)
-        cost = new; back.append(bk); time.sleep(0.05)
-    j = min(range(len(cost)), key=lambda k: cost[k]); path = [j]
-    for bk in reversed(back):
-        j = bk[j]; path.append(j)
-    path.reverse()
-    return [cands[i][path[i]][0] for i in range(len(pts))]
+        targets = {n: off for off, n in cands[i]}
+        best, prev, origin = dict(cost), {}, {n: n for n in cost}
+        heap = [(c, n) for n, c in cost.items()]; heapq.heapify(heap)
+        left = set(targets)
+        while heap and left:
+            c, u = heapq.heappop(heap)
+            if c > best.get(u, 1e18): continue
+            left.discard(u)
+            for v, w, _ in adj.get(u, ()):
+                nc = c + w
+                if nc < best.get(v, 1e18):
+                    best[v] = nc; prev[v] = u; origin[v] = origin[u]; heapq.heappush(heap, (nc, v))
+        new = {n: best[n] + off * 4 for n, off in targets.items() if n in best}
+        if not new: raise SystemExit(f"{route['id']}: нет пути по дорогам к остановке № {i}")
+        legs.append((prev, origin))
+        cost = new
+    # обратный проход
+    end = min(cost, key=cost.get)
+    path = [end]
+    stop_nodes = {end}
+    for prev, origin in reversed(legs):
+        seg = []
+        n = path[0]
+        while n in prev:
+            n = prev[n]; seg.append(n)
+        path = list(reversed(seg)) + path
+        stop_nodes.add(path[0])
+    path = cut_spurs(path, keep=stop_nodes)
+    line = [NODES[n] for n in path]
+    # убрать повторы подряд
+    out = [line[0]]
+    for q in line[1:]:
+        if q != out[-1]: out.append(q)
+    return out
+
+def cut_spurs(path, max_len=250, keep=frozenset()):
+    """Убирает «заезды-тупики»: путь ушёл в сторону и вернулся в тот же узел
+    (разворот у остановки на отростке дороги). Транспорт так не ездит."""
+    out, seen, cum = [], {}, [0.0]
+    for n in path:
+        if out:
+            cum.append(cum[-1] + dist(NODES[out[-1]], NODES[n]))
+        if n in seen and cum[-1] - cum[seen[n]] <= max_len and not any(m in keep for m in out[seen[n] + 1:]):
+            k = seen[n]
+            for m in out[k + 1:]: seen.pop(m, None)
+            del out[k + 1:]; del cum[k + 1:]
+            continue
+        seen[n] = len(out); out.append(n)
+    return out
+
+def u_turns(line):
+    """Развороты на 180° посреди улицы — признак плохой привязки (для проверки)."""
+    bad = []
+    for i in range(1, len(line) - 1):
+        a, b, c = line[i - 1], line[i], line[i + 1]
+        v1 = (b[0] - a[0], (b[1] - a[1]) * 0.685); v2 = (c[0] - b[0], (c[1] - b[1]) * 0.685)
+        n1 = math.hypot(*v1); n2 = math.hypot(*v2)
+        if n1 and n2 and (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2) < -0.95: bad.append(b)
+    return bad
 
 def simplify(pts, tol=4.0):
     if len(pts) < 3: return pts
@@ -270,8 +377,11 @@ def main():
     for r in ROUTES:
         pts = [(STOPS[s][1], STOPS[s][2]) for s in r["stops"]]
         if r["loop"]: pts = pts + [pts[0]]
-        key = (tuple(r["stops"]), r["loop"])
-        if key not in lines: lines[key] = simplify(osrm(waypoints(pts, r["loop"])))
+        key = (tuple(r["stops"]), r["loop"], r["type"], tuple(OSM_RELATIONS.get(r["id"], [])))
+        if key not in lines:
+            raw = route_line(r, pts)
+            for b in u_turns(raw): print(f"  ! {r['id']}: разворот в {b[0]:.5f},{b[1]:.5f}", file=sys.stderr)
+            lines[key] = simplify(raw, 2.0)
         line = lines[key]
         line = [(round(a, 6), round(b, 6)) for a, b in line]
         cum = [0.0]
@@ -303,7 +413,7 @@ def main():
     data = {"generated": time.strftime("%Y-%m-%d"), "stops": stops, "routes": out_routes}
     with open(os.path.join(ROOT, "js", "data.js"), "w", encoding="utf-8") as f:
         f.write("/* Сгенерировано tools/build_data.py. Остановки: © участники OpenStreetMap (ODbL). "
-                "Линии: OSRM по данным OSM. Порядок остановок приближён, см. DATA_SOURCES.md */\n")
+                "Линии: по улицам OSM (tools/build_data.py). Порядок остановок приближён, см. DATA_SOURCES.md */\n")
         f.write("window.BENDERY_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
 
 if __name__ == "__main__":
