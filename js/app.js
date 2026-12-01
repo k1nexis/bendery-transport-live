@@ -81,9 +81,10 @@
   // ---------- состояние ----------
   var state = {
     user: null,
-    prefs: { pace: 'normal', current: null, target: null, filter: 'all', route: 'auto' },
+    prefs: { pace: 'normal', target: null, filter: 'all', route: 'auto' },
     vehicles: [],
-    userPos: null,          // {lat, lng, accuracy, demo, label}
+    userPos: null,          // «Я здесь»: {lat, lng, accuracy, source: 'gps'|'demo'|'manual', label}
+    picking: false,         // режим «Указать на карте»
     highlight: null,        // id маршрута
     pickedVehicle: null,    // id машины, выбранной в списке прибытий
     lastCheck: null,
@@ -97,8 +98,8 @@
   function loadPrefs() {
     var p = null;
     try { p = JSON.parse(localStorage.getItem(Auth.prefsKey(state.user.email))); } catch (e) { p = null; }
-    state.prefs = Object.assign({ pace: 'normal', current: null, target: null, filter: 'all', route: 'auto' }, p || {});
-    if (state.prefs.current && !STOPS[state.prefs.current]) state.prefs.current = null;
+    state.prefs = Object.assign({ pace: 'normal', target: null, filter: 'all', route: 'auto' }, p || {});
+    delete state.prefs.current; // v1.1: «текущая остановка» больше не используется
     if (state.prefs.target && !STOPS[state.prefs.target]) state.prefs.target = null;
     if (!C.PACES[state.prefs.pace]) state.prefs.pace = 'normal';
   }
@@ -250,7 +251,10 @@
 
     drawRoutes();
     drawStops();
-    map.on('click', function () { if (state.highlight && !state.lastCheck) setHighlight(null); });
+    map.on('click', function (e) {
+      if (state.picking) { setPicking(false); var sg = setMyPosition({ lat: e.latlng.lat, lng: e.latlng.lng, accuracy: 0, source: 'manual' }, true); toast('«Я здесь» — указано на карте.' + (sg ? ' Цель — ближайшая остановка «' + STOPS[sg.id].name + '».' : ' Путь до цели пересчитан.')); openSheet('half'); return; }
+      if (state.highlight && !state.lastCheck) setHighlight(null);
+    });
   }
 
   // ---------- маршруты на карте ----------
@@ -342,7 +346,6 @@
   var stopMarkers = {};
   function stopIcon(id) {
     var cls = 'stop-pin';
-    if (id === state.prefs.current) cls += ' is-current';
     if (id === state.prefs.target) cls += ' is-target';
     return L.divIcon({ className: '', html: '<div class="' + cls + '"></div>', iconSize: [14, 14], iconAnchor: [7, 7], popupAnchor: [0, -8] });
   }
@@ -361,13 +364,12 @@
   function refreshStops() {
     STOP_IDS.forEach(function (id) {
       var m = stopMarkers[id];
-      var visible = STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); }) || id === state.prefs.current || id === state.prefs.target;
+      var visible = STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); }) || id === state.prefs.target;
       if (visible && !layers.stops.hasLayer(m)) layers.stops.addLayer(m);
       if (!visible && layers.stops.hasLayer(m)) layers.stops.removeLayer(m);
       m.setIcon(stopIcon(id));
-      if (id === state.prefs.current || id === state.prefs.target) {
-        m.unbindTooltip();
-        m.bindTooltip(id === state.prefs.current ? 'Я здесь' : 'Цель', { permanent: true, direction: 'right', offset: [10, 0], className: 'stop-tag ' + (id === state.prefs.target ? 'target' : ''), opacity: 1 });
+      if (id === state.prefs.target) {
+        if (!m.getTooltip()) m.bindTooltip('Цель', { permanent: true, direction: 'right', offset: [10, 0], className: 'stop-tag target', opacity: 1 });
       } else if (m.getTooltip()) {
         m.unbindTooltip();
       }
@@ -389,9 +391,12 @@
     var list = el('table', { 'data-k': 'arrivals' });
     wrap.appendChild(list);
     fillStopArrivals(list, id);
+    if (state.userPos) {
+      var wm = C.distance(state.userPos, STOPS[id]);
+      wrap.appendChild(el('div', { class: 'sub', text: 'От точки «Я здесь»: ' + C.formatDistance(wm) + ' · пешком ≈ ' + C.formatDuration(C.walkSeconds(wm, state.prefs.pace)) }));
+    }
     wrap.appendChild(el('div', { class: 'actions' }, [
-      el('button', { type: 'button', class: 'primary', text: id === state.prefs.current ? '✓ Я здесь' : 'Я здесь', onclick: function () { setCurrent(id, true); map.closePopup(); } }),
-      el('button', { type: 'button', text: id === state.prefs.target ? '✓ Цель' : 'Иду сюда (цель)', onclick: function () { setTarget(id, true); map.closePopup(); } })
+      el('button', { type: 'button', class: 'primary', 'data-act': 'target', text: id === state.prefs.target ? '✓ Это моя цель' : 'Цель — иду сюда', onclick: function () { setTarget(id, true); map.closePopup(); } })
     ]));
     wrap.appendChild(el('p', { class: 'fine', text: 'По опубликованному графику с автоматическим учётом пробок. Не GPS.' }));
     return wrap;
@@ -543,9 +548,11 @@
     var dest = walkDest();
     var idx = dest ? indexOnRoute(r, dest) : -1;
     if (idx < 0) {
-      var ns = C.nextStop(r, v, now());
-      if (ns) setCurrent(ns.stop.id, false);
-      toast('Остановка «' + (ns ? ns.stop.name : '') + '» — ближайшая по ходу этой машины, отмечена как текущая.');
+      // цель не на этом маршруте — ближайшая к «Я здесь» остановка маршрута, иначе следующая по ходу машины
+      var pick = null;
+      if (state.userPos) r.stops.forEach(function (s) { var d = C.distance(state.userPos, STOPS[s.id]); if (!pick || d < pick.d) pick = { id: s.id, d: d }; });
+      if (!pick) { var ns = C.nextStop(r, v, now()); if (ns) pick = { id: ns.stop.id }; }
+      if (pick) { setTarget(pick.id, false); toast('Цель — «' + STOPS[pick.id].name + '»: ' + (state.userPos ? 'ближайшая к вам остановка этого маршрута.' : 'следующая по ходу этой машины.')); }
       dest = walkDest(); idx = indexOnRoute(r, dest);
     }
     var eta = C.etaToStop(r, v, idx, now(), 'any');
@@ -595,45 +602,102 @@
   //  ГЕОЛОКАЦИЯ
   // =====================================================================
   var meMarker = null, meCircle = null;
+  var ME_SOURCES = {
+    gps: { title: 'Я здесь', status: 'по GPS' },
+    demo: { title: 'Я здесь (демонстрационная точка)', status: 'демонстрационная точка' },
+    manual: { title: 'Я здесь (указано на карте)', status: 'указано вручную' }
+  };
 
-  function showUserPosition(pos) {
-    state.userPos = pos;
-    layers.me.clearLayers();
-    meCircle = L.circle([pos.lat, pos.lng], { radius: Math.max(15, pos.accuracy || 50), color: pos.demo ? '#7b4dd6' : '#1c64d8', weight: 1.5, fillOpacity: 0.12, interactive: false }).addTo(layers.me);
-    meMarker = L.marker([pos.lat, pos.lng], {
-      icon: L.divIcon({ className: '', html: '<div class="me-dot' + (pos.demo ? ' demo' : '') + '"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }),
-      zIndexOffset: 1000, title: pos.demo ? 'Демонстрационная точка' : 'Вы здесь'
-    }).addTo(layers.me);
-    meMarker.bindPopup(pos.demo
-      ? '<div class="pop"><h3>Демонстрационная точка</h3><div class="sub">' + esc(pos.label) + '</div><p class="fine">Настоящие координаты недоступны, поэтому расчёты идут от этой точки.</p></div>'
-      : '<div class="pop"><h3>Вы здесь</h3><div class="sub">Точность ± ' + Math.round(pos.accuracy) + ' м</div></div>');
+  function mePopupHtml(pos) {
+    var sub = pos.source === 'gps' ? 'Определено по GPS, точность ± ' + Math.round(pos.accuracy) + ' м'
+      : pos.source === 'demo' ? esc(pos.label) + ' — настоящие координаты недоступны'
+      : 'Указано вами на карте';
+    return '<div class="pop"><h3>' + ME_SOURCES[pos.source].title + '</h3><div class="sub">' + sub + '</div>'
+      + '<p class="fine">Перетащите точку, если она стоит не там. Путь до цели считается от неё.</p></div>';
   }
 
-  function locateMe() {
-    var btn = $('#locate-btn');
-    btn.classList.add('is-busy'); btn.disabled = true;
-    function done() { btn.classList.remove('is-busy'); btn.disabled = false; }
+  /** Рисует «Я здесь»: точку с подписью и круг точности (для GPS). Точку можно перетащить. */
+  function drawMe() {
+    var pos = state.userPos;
+    layers.me.clearLayers(); meMarker = meCircle = null;
+    if (!pos) return;
+    if (pos.source !== 'manual') {
+      meCircle = L.circle([pos.lat, pos.lng], { radius: Math.max(15, pos.accuracy || 50), color: pos.source === 'demo' ? '#7b4dd6' : '#1c64d8', weight: 1.5, fillOpacity: 0.12, interactive: false }).addTo(layers.me);
+    }
+    meMarker = L.marker([pos.lat, pos.lng], {
+      icon: L.divIcon({ className: '', html: '<div class="me-dot ' + pos.source + '"></div>', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12] }),
+      zIndexOffset: 1000, title: ME_SOURCES[pos.source].title, draggable: true, autoPan: true
+    }).addTo(layers.me);
+    meMarker.bindTooltip('Я здесь', { permanent: true, direction: 'top', offset: [0, -12], className: 'me-tag ' + pos.source, opacity: 1 });
+    meMarker.bindPopup(mePopupHtml(pos), { autoPanPaddingTopLeft: popupPad() });
+    meMarker.on('dragstart', function () { if (meCircle) layers.me.removeLayer(meCircle); });
+    meMarker.on('dragend', function () { var ll = meMarker.getLatLng(); setMyPosition({ lat: ll.lat, lng: ll.lng, accuracy: 0, source: 'manual' }, false); });
+  }
+
+  function renderMeStatus() {
+    var box = $('#me-status'); if (!box) return;
+    var pos = state.userPos;
+    if (!pos) { box.className = 'me-status empty'; box.innerHTML = 'Местоположение ещё не определено. Нажмите <b>«Определить, где я»</b>.'; return; }
+    var t = pos.source === 'gps' ? 'по GPS, точность ± ' + Math.round(pos.accuracy) + ' м'
+      : pos.source === 'demo' ? 'демонстрационная точка: ' + esc(pos.label)
+      : 'указано на карте';
+    var near = nearestStop(pos);
+    box.className = 'me-status ' + pos.source;
+    box.innerHTML = '<i class="me-dot-sm ' + pos.source + '"></i><span><b>Я здесь</b> — ' + t
+      + (near ? '<small>Ближайшая остановка: «' + esc(STOPS[near.id].name) + '», ' + C.formatDistance(near.d) + '</small>' : '') + '</span>';
+  }
+
+  /** Новая точка «Я здесь». Цель не трогаем, если пользователь её уже выбрал. */
+  function setMyPosition(pos, fly) {
+    state.userPos = pos;
+    state.lastCheck = null;
+    drawMe(); renderMeStatus();
+    var suggested = null;
+    if (!state.prefs.target) {
+      var n = nearestStop(pos);
+      if (n) { suggested = n; setTarget(n.id, false, true); }
+    }
+    updateTrip(); hideResult();
+    if (fly) map.flyTo([pos.lat, pos.lng], Math.max(map.getZoom(), 16), { duration: 1.1 });
+    return suggested;
+  }
+
+  function setPicking(on) {
+    state.picking = !!on;
+    var b = $('#me-pick');
+    b.setAttribute('aria-pressed', String(state.picking));
+    b.classList.toggle('is-on', state.picking);
+    b.textContent = state.picking ? 'Коснитесь карты…' : 'Указать на карте';
+    $('#map').classList.toggle('is-picking', state.picking);
+    if (state.picking) { toast('Коснитесь карты там, где вы сейчас находитесь.'); openSheet('collapsed'); }
+  }
+
+  function locateMe(then) {
+    var btns = [$('#locate-btn'), $('#me-locate')];
+    btns.forEach(function (b) { b.classList.add('is-busy'); b.disabled = true; });
+    function done() { btns.forEach(function (b) { b.classList.remove('is-busy'); b.disabled = false; }); }
+    setPicking(false);
 
     function fallback(reason) {
       done();
       var p = C.DEMO_POINT;
-      showUserPosition({ lat: p.lat, lng: p.lng, accuracy: 60, demo: true, label: p.label });
-      map.flyTo([p.lat, p.lng], 16, { duration: 1.4 });
-      autoPickNearestStop(true);
-      toast(reason + ' Показываем демонстрационную точку: ' + p.label + '. Расчёты идут от неё.', 'warn', 7000);
+      var s = setMyPosition({ lat: p.lat, lng: p.lng, accuracy: 60, source: 'demo', label: p.label }, true);
+      toast(reason + ' Показываем демонстрационную точку «Я здесь»: ' + p.label + '. Можно указать себя на карте или перетащить точку.'
+        + (s ? ' Цель — ближайшая остановка «' + STOPS[s.id].name + '».' : ''), 'warn', 8000);
+      if (then) then();
     }
 
     if (!('geolocation' in navigator)) return fallback('Геолокация недоступна в этом браузере.');
     navigator.geolocation.getCurrentPosition(function (g) {
-      var pos = { lat: g.coords.latitude, lng: g.coords.longitude, accuracy: g.coords.accuracy || 50, demo: false };
+      var pos = { lat: g.coords.latitude, lng: g.coords.longitude, accuracy: g.coords.accuracy || 50, source: 'gps' };
       if (!C.isNearCity(pos)) {
         var km = C.distance(pos, C.CITY_CENTER) / 1000;
         return fallback('Вы примерно в ' + (km >= 10 ? Math.round(km) : km.toFixed(1).replace('.', ',')) + ' км от Бендер.');
       }
       done();
-      showUserPosition(pos);
-      map.flyTo([pos.lat, pos.lng], 16, { duration: 1.2 });
-      autoPickNearestStop(false);
+      var s = setMyPosition(pos, true);
+      toast('Вы здесь: точность ± ' + Math.round(pos.accuracy) + ' м.' + (s ? ' Цель — ближайшая остановка «' + STOPS[s.id].name + '», ' + C.formatDistance(s.d) + '. Можно выбрать другую.' : ''));
+      if (then) then();
     }, function (err) {
       var msg = err && err.code === 1 ? 'Доступ к геолокации запрещён.'
         : err && err.code === 3 ? 'Не удалось определить место за 10 секунд.'
@@ -643,24 +707,14 @@
   }
 
   function nearestStop(pos) {
-    var best = null;
-    STOP_IDS.forEach(function (id) {
-      if (!STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); })) return;
-      var d = C.distance(pos, STOPS[id]);
-      if (!best || d < best.d) best = { id: id, d: d };
-    });
-    return best;
-  }
-
-  function autoPickNearestStop(isDemo) {
-    var n = nearestStop(state.userPos);
-    if (!n) return;
-    setCurrent(n.id, false);
-    if (!isDemo) toast('Ближайшая остановка — «' + STOPS[n.id].name + '», ' + C.formatDistance(n.d) + '. Отмечена как текущая.');
+    var best = C.nearestStops(pos, STOPS, STOP_IDS.filter(function (id) {
+      return STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); });
+    }), 1)[0];
+    return best ? { id: best.id, d: best.meters } : null;
   }
 
   // =====================================================================
-  //  ПОЕЗДКА: текущая и целевая остановки, темп, «Я успею?»
+  //  ПОЕЗДКА: «Я здесь» → цель-остановка, темп, «Я успею?»
   // =====================================================================
   function stopOptionLabel(id) {
     var refs = STOP_ROUTES[id].map(function (x) { return x.route.ref; });
@@ -675,45 +729,37 @@
     sel.value = value || '';
   }
 
-  function setCurrent(id, fly) {
-    state.prefs.current = id || null;
-    if (state.prefs.target === id) state.prefs.target = null;
-    state.pickedVehicle = null;
-    state.lastCheck = null;
-    $('#current-stop').value = id || '';
-    $('#target-stop').value = state.prefs.target || '';
-    savePrefs(); refreshStops(); renderRouteSelect(); updateTrip(); hideResult();
-    if (id) { flashStop(id); if (fly) map.flyTo(stopLatLng(id), Math.max(map.getZoom(), 15), { duration: 0.8 }); }
-  }
-
-  function setTarget(id, fly) {
-    if (id && id === state.prefs.current) { toast('Это ваша текущая остановка — выберите другую как цель.'); $('#target-stop').value = state.prefs.target || ''; return; }
+  function setTarget(id, fly, auto) {
     state.prefs.target = id || null;
+    state.prefs.targetAuto = !!(id && auto);
     state.pickedVehicle = null;
     state.lastCheck = null;
     $('#target-stop').value = id || '';
+    renderTargetHint();
     savePrefs(); refreshStops(); renderRouteSelect(); updateTrip(); hideResult();
     if (id) {
       flashStop(id);
-      if (!state.prefs.current && !state.userPos) toast('Отметьте и текущую остановку «Я здесь», чтобы посчитать путь до цели.');
       if (fly) map.flyTo(stopLatLng(id), Math.max(map.getZoom(), 15), { duration: 0.8 });
     }
   }
 
-  /** Куда идём пешком: целевая остановка, иначе текущая. */
-  function walkDest() { return state.prefs.target || state.prefs.current || null; }
+  function renderTargetHint() {
+    var h = $('#target-hint'); if (!h) return;
+    h.textContent = !state.prefs.target
+      ? 'Нажмите остановку на карте → «Цель», или выберите из списка. Сначала подставляется ближайшая к вам — её можно поменять.'
+      : state.prefs.targetAuto
+        ? 'Подставлена ближайшая к вам остановка. Идёте на другую — нажмите её на карте → «Цель».'
+        : 'Цель выбрана. Сменить — нажмите другую остановку на карте или выберите в списке.';
+  }
 
-  /** Откуда идём: от текущей остановки к целевой; без цели — от своего положения к текущей. */
+  /** Куда идём пешком: остановка-цель. */
+  function walkDest() { return state.prefs.target || null; }
+
+  /** Откуда идём: точка «Я здесь». */
   function walkOrigin() {
-    if (state.prefs.target) {
-      if (state.prefs.current) return { lat: STOPS[state.prefs.current].lat, lng: STOPS[state.prefs.current].lng, label: 'от остановки «' + STOPS[state.prefs.current].name + '»', kind: 'stop' };
-      if (state.userPos) return { lat: state.userPos.lat, lng: state.userPos.lng, label: state.userPos.demo ? 'от демонстрационной точки' : 'от вашего местоположения', kind: 'me' };
-      return null;
-    }
-    if (state.prefs.current && state.userPos) {
-      return { lat: state.userPos.lat, lng: state.userPos.lng, label: state.userPos.demo ? 'от демонстрационной точки' : 'от вашего местоположения', kind: 'me' };
-    }
-    return null;
+    var p = state.userPos;
+    if (!p) return null;
+    return { lat: p.lat, lng: p.lng, kind: p.source, label: p.source === 'demo' ? 'от демонстрационной точки «Я здесь»' : 'от точки «Я здесь»' };
   }
 
   function walkPlan() {
@@ -729,7 +775,7 @@
     var dest = walkDest();
     sel.innerHTML = '';
     if (!dest) {
-      sel.appendChild(el('option', { value: 'auto', text: 'Сначала выберите остановку' }));
+      sel.appendChild(el('option', { value: 'auto', text: 'Сначала выберите цель — остановку' }));
       sel.disabled = true; return;
     }
     sel.disabled = false;
@@ -755,7 +801,7 @@
     var box = $('#arrivals');
     var dest = walkDest();
     box.innerHTML = '';
-    if (!dest) { box.appendChild(el('div', { class: 'empty', text: 'Отметьте остановку — здесь появятся ближайшие машины.' })); return; }
+    if (!dest) { box.appendChild(el('div', { class: 'empty', text: 'Выберите цель — остановку, и здесь появятся машины, которые к ней подходят.' })); return; }
     var list = arrivalsAt(dest, state.prefs.route, 4);
     if (!list.length) {
       box.appendChild(el('div', { class: 'empty', text: state.prefs.filter === 'all' ? 'В ближайшие 2,5 часа рейсов через эту остановку по графику нет.' : 'Нет рейсов вида «' + C.TYPES[state.prefs.filter].plural + '» в ближайшие 2,5 часа. Смените фильтр сверху.' }));
@@ -789,11 +835,9 @@
     var box = $('#walk-info');
     var w = walkPlan();
     layers.walk.clearLayers();
-    if (!w) { box.innerHTML = 'Выберите остановку — посчитаем время пешком.'; return; }
+    if (!w) { box.innerHTML = state.userPos ? 'Выберите цель — остановку, посчитаем время пешком от точки «Я здесь».' : 'Определите, где вы, и выберите цель — посчитаем время пешком.'; return; }
     if (!w.origin) {
-      box.innerHTML = state.prefs.target
-        ? 'Отметьте текущую остановку или нажмите «Где я сейчас», чтобы посчитать путь до цели.'
-        : 'Вы на остановке «<b>' + esc(STOPS[w.dest].name) + '</b>» — идти не нужно. Нажмите «Где я сейчас», если вы ещё в пути, или выберите целевую остановку.';
+      box.innerHTML = 'Нажмите «Определить, где я» или укажите себя на карте — посчитаем путь до «<b>' + esc(STOPS[w.dest].name) + '</b>».';
       return;
     }
     var paces = ['calm', 'normal', 'run'].map(function (p) { return C.PACES[p].label + ' — ' + C.formatDuration(C.walkSeconds(w.meters, p)); }).join(' · ');
@@ -811,9 +855,15 @@
   /** Главная кнопка «Я успею?» */
   function checkCatch() {
     var dest = walkDest();
+    if (!state.userPos) {
+      // сначала узнаём «Я здесь», затем считаем
+      toast('Определяем, где вы…');
+      locateMe(function () { if (walkDest()) checkCatch(); });
+      return;
+    }
     if (!dest) {
-      toast('Сначала отметьте остановку: нажмите её на карте → «Я здесь», или нажмите «Где я сейчас».', 'warn');
-      openSheet('half'); $('#current-stop').focus();
+      toast('Выберите цель: нажмите остановку на карте → «Цель» или выберите её в списке.', 'warn');
+      openSheet('half'); $('#target-stop').focus();
       return;
     }
     var walk = walkPlan();
@@ -848,7 +898,7 @@
     if (v.code === 'ok') {
       var calm = C.walkSeconds(walk.meters, 'calm');
       if (state.prefs.pace !== 'calm' && walk.origin && chosen.seconds - calm >= C.TIGHT_MARGIN_SEC) hints.push({ text: 'Можно идти спокойным шагом — запас всё равно будет ' + C.formatDuration(chosen.seconds - calm) + '.' });
-      else hints.push({ text: walk.origin ? 'Запас ' + C.formatDuration(v.margin) + '. Выходите без спешки.' : 'Вы уже на остановке — транспорт подойдёт через ' + C.formatDuration(chosen.seconds) + '.' });
+      else hints.push({ text: walk.origin ? 'Запас ' + C.formatDuration(v.margin) + '. Выходите без спешки.' : 'Вы у остановки — транспорт подойдёт через ' + C.formatDuration(chosen.seconds) + '.' });
       return hints;
     }
     if (v.code === 'tight') {
@@ -870,7 +920,7 @@
       text: (alt.meters < 40
         ? 'Оставайтесь на остановке «' + STOPS[alt.id].name + '»: этот № ' + r.ref + ' будет там через ' + C.formatDuration(alt.eta) + '.'
         : 'Идите на остановку «' + STOPS[alt.id].name + '» (' + C.formatDistance(alt.meters) + '): этот № ' + r.ref + ' будет там через ' + C.formatDuration(alt.eta) + ', вы дойдёте ' + (alt.walk < 45 ? 'меньше чем за минуту' : 'за ' + C.formatDuration(alt.walk)) + '.'),
-      action: { label: 'Сделать целевой', fn: function () { setTarget(alt.id, false); state.pickedVehicle = chosen.vehicle.id; checkCatch(); } }
+      action: { label: 'Сделать целью', fn: function () { setTarget(alt.id, false); state.pickedVehicle = chosen.vehicle.id; checkCatch(); } }
     });
     if (next) {
       var nv = C.verdict(next.seconds, walk.seconds);
@@ -879,10 +929,30 @@
         action: { label: 'Ждать следующий', fn: function () { state.pickedVehicle = next.vehicle.id; checkCatch(); } }
       });
     }
+    if (!alt) {
+      var near = nearbyAlternative(walk);
+      if (near) hints.push({
+        text: 'Другая остановка рядом: «' + STOPS[near.id].name + '» (' + C.formatDistance(near.meters) + ', пешком ' + C.formatDuration(near.walk) + ') — ' + routeLabel(near.a.route) + ' → ' + dirTerminal(near.a.route, near.a.dir) + ' будет там через ' + C.formatDuration(near.a.seconds) + ', успеете.',
+        action: { label: 'Цель — «' + STOPS[near.id].name + '»', fn: function () { setTarget(near.id, false); state.pickedVehicle = near.a.vehicle.id; checkCatch(); } }
+      });
+    }
     var other = all.filter(function (a) { return a.route.id !== r.id && a.seconds - walk.seconds >= 0; })[0];
     if (other && state.prefs.route !== 'auto') hints.push({ text: 'Через эту остановку идёт и ' + routeLabel(other.route) + ' → ' + dirTerminal(other.route, other.dir) + ': через ' + C.formatDuration(other.seconds) + ', успеваете.' });
     if (!hints.length) hints.push({ text: 'Выберите другую остановку поближе или другой маршрут.' });
     return hints;
+  }
+
+  /** Ближайшая другая остановка (до 900 м от «Я здесь»), где успеваешь на какой-нибудь рейс в ближайшие 20 мин. */
+  function nearbyAlternative(walk) {
+    if (!walk.origin) return null;
+    var ids = STOP_IDS.filter(function (id) { return id !== walk.dest && STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); }); });
+    var cands = C.nearestStops(walk.origin, STOPS, ids, 6).filter(function (c) { return c.meters <= 900; });
+    for (var i = 0; i < cands.length; i++) {
+      var wsec = C.walkSeconds(cands[i].meters, state.prefs.pace);
+      var a = arrivalsAt(cands[i].id, 'auto', 6).filter(function (x) { return x.seconds - wsec >= C.TIGHT_MARGIN_SEC && x.seconds <= 1200; })[0];
+      if (a) return { id: cands[i].id, meters: cands[i].meters, walk: wsec, a: a };
+    }
+    return null;
   }
 
   /** Остановка дальше по ходу этой машины, куда пешком успеть можно. */
@@ -915,12 +985,12 @@
     box.innerHTML = '';
     var r = chosen.route;
     var delay = chosen.delay || 0;
-    var lead = routeLabel(r) + ' → ' + dirTerminal(r, chosen.dir) + ' на остановке «' + STOPS[walk.dest].name + '»';
+    var lead = routeLabel(r) + ' → ' + dirTerminal(r, chosen.dir) + ' на остановке-цели «' + STOPS[walk.dest].name + '»';
     box.appendChild(el('h3', { text: v.title }));
     box.appendChild(el('p', { text: lead }));
     box.appendChild(el('div', { class: 'compare' }, [
       el('div', { html: 'Транспорт прибудет через<b>' + esc(C.formatDuration(chosen.seconds)) + '</b>' + esc('по графику ' + clockText(new Date(chosen.plannedAt))) + (delay >= 60 ? ', с учётом пробок +' + esc(C.formatDuration(delay)) : ', пробки не задерживают') + (chosen.departed ? '' : '. Рейс ещё не вышел') }),
-      el('div', { html: 'Вы дойдёте за<b>' + esc(walk.origin ? C.formatDuration(walk.seconds) : '0 мин') + '</b>' + esc(walk.origin ? C.formatDistance(walk.meters) + ', ' + C.PACES[state.prefs.pace].label.toLowerCase() + ' темп' : 'вы на остановке') })
+      el('div', { html: 'Вы дойдёте от «Я здесь» за<b>' + esc(walk.origin ? C.formatDuration(walk.seconds) : '0 мин') + '</b>' + esc(walk.origin ? C.formatDistance(walk.meters) + ', ' + C.PACES[state.prefs.pace].label.toLowerCase() + ' темп' : 'вы на остановке') })
     ]));
     var ul = el('ul');
     hints.forEach(function (h) { ul.appendChild(el('li', { text: h.text })); });
@@ -1101,7 +1171,6 @@
 
     $all('.chip[data-filter]').forEach(function (c) { c.addEventListener('click', function () { setFilter(c.getAttribute('data-filter')); }); });
     $all('.segmented [data-pace]').forEach(function (b) { b.addEventListener('click', function () { setPace(b.getAttribute('data-pace')); if (state.lastCheck) checkCatch(); }); });
-    $('#current-stop').addEventListener('change', function () { setCurrent(this.value, true); });
     $('#target-stop').addEventListener('change', function () { setTarget(this.value, true); });
     $('#clear-target').addEventListener('click', function () { setTarget(null); });
     $('#route-select').addEventListener('change', function () {
@@ -1112,14 +1181,16 @@
     });
     $('#check-btn').addEventListener('click', checkCatch);
     $('#route-search').addEventListener('input', renderRouteList);
-    $('#locate-btn').addEventListener('click', locateMe);
+    $('#locate-btn').addEventListener('click', function () { locateMe(); });
+    $('#me-locate').addEventListener('click', function () { locateMe(); });
+    $('#me-pick').addEventListener('click', function () { setPicking(!state.picking); });
 
     // профиль
     var menu = $('#profile-menu'), pbtn = $('#profile-btn');
     function closeMenu() { menu.hidden = true; pbtn.setAttribute('aria-expanded', 'false'); }
     pbtn.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; pbtn.setAttribute('aria-expanded', String(!menu.hidden)); });
     document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); $('#install-dialog').hidden = true; } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); $('#install-dialog').hidden = true; if (state.picking) setPicking(false); } });
     $('#menu-logout').addEventListener('click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); });
     $('#menu-switch').addEventListener('click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); setAuthMode('login'); toast('Выберите аккаунт или войдите в другой.'); });
     $('#menu-help').addEventListener('click', function () { closeMenu(); openSheet('full'); $('.ptab[data-tab="help"]').click(); });
@@ -1202,8 +1273,8 @@
 
   function startApp() {
     initMap();
-    fillStopSelect($('#current-stop'), 'Не выбрана — нажмите остановку на карте', state.prefs.current);
-    fillStopSelect($('#target-stop'), 'Не нужна — сажусь на текущей', state.prefs.target);
+    fillStopSelect($('#target-stop'), 'Цель не выбрана — нажмите остановку на карте', state.prefs.target);
+    state.userPos = null; setPicking(false); drawMe(); renderMeStatus(); renderTargetHint();
     resetFleet();
     setFilter(state.prefs.filter);
     setPace(state.prefs.pace);
@@ -1224,7 +1295,7 @@
     $('#build-info').textContent = 'Данные маршрутов собраны ' + DATA.generated + '. Маршрутов на карте: ' + ROUTES.length + ' (8 троллейбусных, 15 маршрутных такси, 2 льготных автобусных), остановок: ' + STOP_IDS.length + '. Версия приложения ' + APP_VERSION + '.';
   }
 
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
 
   // ---------- запуск ----------
   initAuth();
@@ -1241,7 +1312,7 @@
   // Доступ для автотестов и отладки из консоли
   window.BTL = {
     state: state, routes: ROUTES, stops: STOPS, now: now,
-    setCurrent: setCurrent, setTarget: setTarget, setPace: setPace, setFilter: setFilter, check: checkCatch,
+    setTarget: setTarget, setMyPosition: setMyPosition, setPicking: setPicking, setPace: setPace, setFilter: setFilter, check: checkCatch,
     arrivalsAt: arrivalsAt, routePopup: routePopup, schedules: SCHED, walkPlan: walkPlan, locateMe: locateMe, map: function () { return map; }
   };
 })();

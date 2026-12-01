@@ -4,7 +4,7 @@
  * Все пути относительные — работает в подпапке GitHub Pages. */
 'use strict';
 
-var VERSION = 'btl-v1.1.0';
+var VERSION = 'btl-v1.2.0';
 var SHELL_CACHE = VERSION + '-shell';
 var TILE_CACHE = 'btl-tiles-v1';
 var MAX_TILES = 800;

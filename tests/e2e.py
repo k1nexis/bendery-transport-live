@@ -56,7 +56,7 @@ async def force_verdict(page, want):
     """Подбирает машину и темп так, чтобы получить нужный исход, и нажимает «Я успею?»."""
     return await page.evaluate('''(want) => {
       const B = window.BTL, C = window.BTLCore;
-      const dest = B.state.prefs.target || B.state.prefs.current;
+      const dest = B.state.prefs.target;
       const walk = B.walkPlan();
       const all = B.arrivalsAt(dest, 'auto');
       let pick = null;
@@ -148,8 +148,13 @@ async def main():
         toast = await page.inner_text('#toast')
         check('геолокация запрещена → демонстрационная точка и уведомление', 'демонстрационную точку' in toast, toast)
         check('маркер и круг точности показаны', await page.evaluate('document.querySelectorAll(".me-dot").length === 1 && document.querySelectorAll("path.leaflet-interactive, .leaflet-overlay-pane path").length > 0'))
-        cur = await page.evaluate('BTL.state.prefs.current')
-        check('ближайшая остановка подставлена как текущая', bool(cur), cur)
+        me = await page.evaluate('BTL.state.userPos && BTL.state.userPos.source')
+        tag = await page.evaluate('[...document.querySelectorAll(".me-tag")].map(e => e.textContent).join()')
+        check('«Я здесь» — это точка пользователя с подписью на карте', me == 'demo' and tag == 'Я здесь', f'{me}, подпись «{tag}»')
+        cur = await page.evaluate('BTL.state.prefs.target')
+        near = await page.evaluate('BTLCore.nearestStops(BTL.state.userPos, BTL.stops, Object.keys(BTL.stops).filter(id => document.querySelector("#target-stop option[value=\'" + id + "\']")), 1)[0].id')
+        check('цель по умолчанию — ближайшая к «Я здесь» остановка', cur == near, cur)
+        check('шаг 1 показывает «Я здесь», а не остановку', 'Я здесь' in await page.inner_text('#me-status') and not await page.query_selector('#current-stop'), (await page.inner_text('#me-status')).replace('\n', ' '))
 
         # клик по остановке на карте → «Я здесь»
         await page.evaluate('BTL.map().setView([46.8236, 29.4849], 16, {animate:false})')
@@ -160,15 +165,36 @@ async def main():
         await page.screenshot(path=os.path.join(SHOTS, 'desktop-3-stop-popup.png'))
         pop = await page.inner_text('.leaflet-popup .pop')
         check('остановка: ближайшие рейсы со временем по графику', 'графику' in pop or 'график ' in pop, pop.replace('\n', ' ')[:160])
+        acts = await page.inner_text('.leaflet-popup .actions')
+        check('в окне остановки — только «Цель», без «Я здесь»', 'Цель' in acts and 'Я здесь' not in acts, acts.replace('\n', ' | '))
         await page.click('.leaflet-popup .actions .primary')
         await page.wait_for_timeout(400)
-        check('остановка с карты отмечена «Я здесь»', await page.input_value('#current-stop') == 'lazo')
+        check('остановка с карты выбрана как цель', await page.input_value('#target-stop') == 'lazo')
+        pos_before = await page.evaluate('[BTL.state.userPos.lat, BTL.state.userPos.lng]')
+        check('выбор цели не сдвигает «Я здесь»', pos_before == await page.evaluate('[BTLCore.DEMO_POINT.lat, BTLCore.DEMO_POINT.lng]'))
+
+        # «Указать на карте»: касание карты ставит «Я здесь»
+        await page.click('#me-pick')
+        check('режим «Указать на карте» включается', await page.evaluate('BTL.state.picking') is True)
+        await page.evaluate('BTL.map().fire("click", { latlng: L.latLng(46.8300, 29.4790) })')
+        await page.wait_for_timeout(600)
+        mp = await page.evaluate('BTL.state.userPos')
+        check('касание карты переносит «Я здесь» (указано вручную), цель сохраняется', mp['source'] == 'manual' and abs(mp['lat'] - 46.83) < 1e-6 and await page.input_value('#target-stop') == 'lazo', mp)
+        # перетаскивание точки
+        await page.evaluate('''(() => { const m = Object.values(BTL.map()._layers).find(l => l.options && l.options.draggable && l.getTooltip && l.getTooltip()); m.setLatLng([46.8280, 29.4800]); m.fire("dragend"); })()''')
+        await page.wait_for_timeout(400)
+        mp = await page.evaluate('BTL.state.userPos')
+        check('синюю точку «Я здесь» можно перетащить', abs(mp['lat'] - 46.828) < 1e-6, mp)
 
         # целевая остановка
         await page.select_option('#target-stop', 'pamyatnik')
         await page.wait_for_timeout(500)
         walk_text = await page.inner_text('#walk-info')
-        check('целевая остановка: показан путь пешком', 'Памятник' in walk_text and 'мин' in walk_text, walk_text.split('\n')[0])
+        check('путь пешком — от «Я здесь» до цели', 'Памятник' in walk_text and 'Я здесь' in walk_text and 'мин' in walk_text, walk_text.split('\n')[0])
+        wm = await page.evaluate('Math.abs(BTL.walkPlan().meters - BTLCore.distance(BTL.state.userPos, BTL.stops.pamyatnik))')
+        dashed = await page.evaluate('BTL.map().getPane("walkPane").querySelectorAll("path").length')
+        check('пунктир от «Я здесь» до цели на карте', wm < 0.5 and dashed >= 2, f'{dashed} линии')
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-11-me-target.png'))
         t_normal = await page.evaluate('BTL.walkPlan().seconds')
         await page.click('.segmented [data-pace="run"]')
         t_run = await page.evaluate('BTL.walkPlan().seconds')
@@ -251,11 +277,16 @@ async def main():
         await page.fill('#auth-password', 'bendery2026'); await page.click('#auth-submit')
         await page.wait_for_selector('#app:not([hidden])')
         await page.wait_for_timeout(800)
-        check('после входа восстановлены остановки пользователя', await page.input_value('#current-stop') == 'lazo' and await page.input_value('#target-stop') == 'pamyatnik')
+        check('после входа восстановлена цель пользователя', await page.input_value('#target-stop') == 'pamyatnik')
         # второй пользователь
         await page.click('#profile-btn'); await page.click('#menu-switch')
         await register(page, 'oleg@example.com', 'trolley55', 'Олег')
-        check('смена пользователя: у нового свои настройки', await page.input_value('#current-stop') == '')
+        check('смена пользователя: у нового свои настройки', await page.input_value('#target-stop') == '')
+        # «Я успею?» без местоположения: приложение само определяет «Я здесь», подставляет цель и считает
+        await page.click('#check-btn')
+        await page.wait_for_selector('#result:not([hidden])', timeout=20000)
+        auto = await page.evaluate('[BTL.state.userPos && BTL.state.userPos.source, BTL.state.prefs.target]')
+        check('«Я успею?» без местоположения сначала определяет «Я здесь»', auto[0] in ('gps', 'demo') and bool(auto[1]), auto)
         await page.reload(); await page.wait_for_selector('#app:not([hidden])')
         check('сессия переживает перезагрузку', 'oleg@example.com' in await page.inner_text('#profile-email'))
 
@@ -293,7 +324,7 @@ async def main():
         check('по графику ночью машин на линии нет, утром много', n_night == 0 and n_peak > 30, f'08:10 — {n_peak}, 03:00 — {n_night}')
         check('пробки: утренний час пик и ночь различаются', 'час пик' in peak and 'ночь' in night, peak.replace('\n', ' ') + ' / ' + night.replace('\n', ' '))
         await page.goto(base + '?time=17:50'); await page.wait_for_selector('#app:not([hidden])'); await wait_tiles(page)
-        await page.evaluate('BTL.setCurrent("lenina", false)')
+        await page.evaluate('BTL.setTarget("lenina", false)')
         await page.click('.ptab[data-tab="routes"]')
         await page.click('.route-item[data-route="t4"]')
         await page.wait_for_timeout(1500)
@@ -309,6 +340,9 @@ async def main():
             demo = await page.evaluate('!!document.querySelector(".me-dot.demo")')
             txt = await page.inner_text('#toast')
             check(f'геолокация {name}: ' + ('демо-точка' if want_demo else 'настоящая позиция'), demo == want_demo, txt)
+            if not want_demo:
+                st = await page.evaluate('[BTL.state.userPos.source, BTL.state.userPos.lat, BTL.state.prefs.target]')
+                check('GPS-точка становится «Я здесь», ближайшая остановка — целью', st[0] == 'gps' and abs(st[1] - 46.8155) < 1e-6 and bool(st[2]), st)
             await ctx.close()
 
         # ---------------- Смартфон ----------------

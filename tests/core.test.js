@@ -234,3 +234,19 @@ test('в исходниках нет заглушек «скоро будет»'
     for (const bad of ['скоро будет', 'todo', 'lorem', 'coming soon']) assert.ok(!text.includes(bad), f + ': ' + bad);
   }
 });
+
+test('«Я здесь» → цель: ближайшие остановки к точке пользователя и время пешком до цели', () => {
+  const me = C.DEMO_POINT; // Центр, ул. Суворова
+  const near = C.nearestStops(me, DATA.stops, null, 3);
+  assert.equal(near.length, 3);
+  assert.ok(near[0].meters <= near[1].meters && near[1].meters <= near[2].meters);
+  assert.ok(near[0].meters < 400, 'у демо-точки в центре есть остановка ближе 400 м');
+  // путь до цели считается от точки пользователя, а не от другой остановки
+  const target = DATA.stops.pamyatnik;
+  const m = C.distance(me, target);
+  assert.ok(C.walkSeconds(m, 'run') < C.walkSeconds(m, 'normal') && C.walkSeconds(m, 'normal') < C.walkSeconds(m, 'calm'));
+  // «Я успею?» сравнивает путь до цели с прибытием на эту же остановку
+  assert.equal(C.verdict(C.walkSeconds(m, 'normal') + 300, C.walkSeconds(m, 'normal')).code, 'ok');
+  assert.equal(C.verdict(C.walkSeconds(m, 'normal') - 60, C.walkSeconds(m, 'normal')).code, 'late');
+  assert.deepEqual(C.nearestStops(null, DATA.stops), []);
+});

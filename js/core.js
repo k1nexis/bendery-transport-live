@@ -40,6 +40,14 @@
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
   }
 
+  /** n ближайших к точке остановок: [{id, meters}] по прямой, от ближней к дальней. */
+  function nearestStops(pos, stops, ids, n) {
+    if (!pos) return [];
+    var list = (ids || Object.keys(stops)).map(function (id) { return { id: id, meters: distance(pos, stops[id]) }; });
+    list.sort(function (a, b) { return a.meters - b.meters; });
+    return n ? list.slice(0, n) : list;
+  }
+
   function bearing(a, b) {
     var p1 = toRad(a.lat), p2 = toRad(b.lat), dl = toRad(b.lng - a.lng);
     var y = Math.sin(dl) * Math.cos(p2);
@@ -639,7 +647,7 @@
   return {
     CITY_CENTER: CITY_CENTER, DEMO_POINT: DEMO_POINT, CITY_RADIUS_M: CITY_RADIUS_M,
     WALK_DETOUR: WALK_DETOUR, TIGHT_MARGIN_SEC: TIGHT_MARGIN_SEC, PACES: PACES, TYPES: TYPES,
-    distance: distance, bearing: bearing, prepareRoute: prepareRoute, locate: locate, stopParams: stopParams, stopParamsDir: stopParamsDir,
+    distance: distance, nearestStops: nearestStops, bearing: bearing, prepareRoute: prepareRoute, locate: locate, stopParams: stopParams, stopParamsDir: stopParamsDir,
     cityClock: cityClock, timeOfDayLoad: timeOfDayLoad, periodLabel: periodLabel,
     congestionAt: congestionAt, congestionLevel: congestionLevel, cityTraffic: cityTraffic,
     vehicleSpeed: vehicleSpeed, delayFactor: delayFactor, etaToStop: etaToStop, headingTerminal: headingTerminal, nextStop: nextStop,
