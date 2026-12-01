@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Сквозные проверки в настоящем браузере (Playwright + Chromium).
+
+Запуск из корня проекта:
+    pip install playwright && python -m playwright install chromium
+    python3 tests/e2e.py
+Скрипт сам поднимает локальный сервер, проходит сценарии и сохраняет
+скриншоты в docs/screenshots/ и журнал в docs/e2e-report.json.
+Карте нужен интернет (тайлы OpenStreetMap); остальное работает локально.
+"""
+import asyncio, json, os, socket, sys, threading, time, functools, http.server
+from playwright.async_api import async_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = os.path.join(ROOT, 'docs', 'screenshots')
+os.makedirs(SHOTS, exist_ok=True)
+results = []
+
+
+def check(name, ok, detail=''):
+    results.append({'check': name, 'ok': bool(ok), 'detail': str(detail)})
+    print(('  ✓ ' if ok else '  ✗ ') + name + (f' — {detail}' if detail else ''))
+
+
+def serve():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    handler = functools.partial(Quiet, directory=ROOT)
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, f'http://localhost:{port}/'
+
+
+async def register(page, email='irina@example.com', password='bendery2026', name='Ирина'):
+    if await page.is_visible('#tab-register'):
+        await page.click('#tab-register')
+    await page.fill('#auth-name', name)
+    await page.fill('#auth-email', email)
+    await page.fill('#auth-password', password)
+    await page.fill('#auth-password2', password)
+    await page.click('#auth-submit')
+    await page.wait_for_selector('#app:not([hidden])', timeout=15000)
+    await page.wait_for_timeout(1200)
+
+
+async def wait_tiles(page, n=6, timeout=15000):
+    try:
+        await page.wait_for_function(f'document.querySelectorAll("img.leaflet-tile-loaded").length >= {n}', timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
+async def force_verdict(page, want):
+    """Подбирает машину и темп так, чтобы получить нужный исход, и нажимает «Я успею?»."""
+    return await page.evaluate('''(want) => {
+      const B = window.BTL, C = window.BTLCore;
+      const dest = B.state.prefs.target || B.state.prefs.current;
+      const walk = B.walkPlan();
+      const all = B.arrivalsAt(dest, 'auto');
+      let pick = null;
+      for (const pace of ['normal', 'calm', 'run']) {
+        const w = C.walkSeconds(walk.meters, pace);
+        pick = all.find(a => C.verdict(a.seconds, w).code === want);
+        if (pick) { B.setPace(pace); break; }
+      }
+      if (!pick) return null;
+      B.state.prefs.route = pick.route.id + ':' + pick.dir;
+      B.state.pickedVehicle = pick.vehicle.id;
+      B.check();
+      return { route: pick.route.ref, eta: Math.round(pick.seconds), walk: Math.round(B.walkPlan().seconds) };
+    }''', want)
+
+
+async def main():
+    httpd, base = serve()
+    console_errors = []
+    async with async_playwright() as p:
+        browser = await p.chromium.launch()
+
+        # ---------------- ПК ----------------
+        print('ПК 1440×900')
+        ctx = await browser.new_context(viewport={'width': 1440, 'height': 900}, locale='ru-RU', timezone_id='Europe/Chisinau')
+        page = await ctx.new_page()
+        page.on('pageerror', lambda e: console_errors.append('pageerror: ' + str(e)))
+        page.on('console', lambda m: console_errors.append(m.text) if m.type == 'error' and 'ERR_INTERNET_DISCONNECTED' not in m.text else None)
+        # основной сценарий — будний утренний час пик (время задаётся параметром ?time=)
+        await page.goto(base + '?time=08:10')
+        await page.wait_for_selector('#auth:not([hidden])')
+        await page.wait_for_timeout(500)
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-1-auth.png'))
+
+        # проверки формы
+        await page.click('#tab-register')
+        await page.fill('#auth-email', 'не-почта'); await page.fill('#auth-password', '123456'); await page.click('#auth-submit')
+        check('регистрация: неверный email отклонён', 'корректный email' in await page.inner_text('#err-email'))
+        await page.fill('#auth-email', 'irina@example.com'); await page.fill('#auth-password', '123'); await page.click('#auth-submit')
+        check('регистрация: короткий пароль отклонён', 'не короче 6' in await page.inner_text('#err-password'))
+        await page.fill('#auth-password', 'bendery2026'); await page.fill('#auth-password2', 'другой'); await page.click('#auth-submit')
+        check('регистрация: несовпадающие пароли отклонены', 'не совпадают' in await page.inner_text('#err-password2'))
+        await register(page)
+        check('после регистрации открыт экран карты', await page.is_visible('#map'))
+        stored = await page.evaluate('JSON.stringify(localStorage)')
+        users = await page.evaluate('JSON.parse(localStorage.getItem("btl.users.v1"))')
+        check('пароль не хранится открытым текстом (только соль и хеш PBKDF2)', 'bendery2026' not in stored and len(users[0]['hash']) == 64 and 'password' not in users[0], {k: (v[:12] + '…' if isinstance(v, str) and len(v) > 12 else v) for k, v in users[0].items()})
+        check('сессия сохранена в localStorage', 'btl.session.v1' in stored)
+
+        tiles = await wait_tiles(page)
+        srcs = await page.evaluate('[...document.querySelectorAll("img.leaflet-tile")].slice(0,3).map(i=>i.src)')
+        check('уличная карта OpenStreetMap загрузилась', tiles and all('openstreetmap' in s for s in srcs), srcs[:1])
+        check('бейдж «по графику, не GPS» виден', 'не GPS' in await page.inner_text('.sim-badge'))
+        traffic = await page.inner_text('#traffic-chip')
+        check('статус пробок рассчитан автоматически', 'Пробки' in traffic and '/10' in traffic and 'рассчитано автоматически' in traffic, traffic.replace('\n', ' '))
+
+        # сеть маршрутов и расписание
+        refs = await page.evaluate('BTL.routes.map(r => r.type + ":" + r.ref)')
+        want = ['trolleybus:' + x for x in ['1', '1А', '2', '3', '4', '5', '5А', '19А']] + ['minibus:' + x for x in ['1', '3', '4', '5', '6', '6А', '7', '9', '9А', '10', '12', '13', '17', '20', '24']]
+        check('все 8 троллейбусов и 15 маршруток по Решению № 1542 на карте', all(w in refs for w in want), f'{len(refs)} маршрутов')
+        sched_ok = await page.evaluate('BTL.routes.every(r => r.schedule && BTLCore.tripsForDay(r, new Date(Date.UTC(2026, 11, 1, 10))).length > 0)')
+        check('у каждого маршрута есть опубликованный график', sched_ok)
+
+        n_all = await page.evaluate('document.querySelectorAll(".veh").length')
+        check('на карте есть транспорт трёх видов', n_all > 15 and await page.evaluate('["trolleybus","minibus","bus"].every(t=>document.querySelector(".veh."+t))'), f'{n_all} машин')
+
+        # движение
+        before = await page.evaluate('BTL.state.vehicles.map(v=>v.s)')
+        await page.wait_for_timeout(3000)
+        after = await page.evaluate('BTL.state.vehicles.map(v=>v.s)')
+        moved = sum(1 for a, b in zip(before, after) if abs(a - b) > 1)
+        check('машины движутся в реальном времени', moved >= len(before) // 2, f'{moved} из {len(before)} сдвинулись за 3 с')
+
+        # фильтры
+        for f, label in [('trolleybus', 'Троллейбусы'), ('minibus', 'Маршрутки'), ('bus', 'Автобусы')]:
+            await page.click(f'.chip[data-filter="{f}"]')
+            await page.wait_for_timeout(300)
+            kinds = await page.evaluate('[...new Set([...document.querySelectorAll(".veh")].map(e=>e.classList[1]))]')
+            check(f'фильтр «{label}» оставляет только этот вид', kinds == [f], kinds)
+        await page.click('.chip[data-filter="all"]')
+        await page.wait_for_timeout(300)
+        n_back = await page.evaluate('document.querySelectorAll(".veh").length')
+        check('фильтр «Все» возвращает весь транспорт', abs(n_back - n_all) <= 3, f'{n_all} → {n_back} (рейсы выходят и заканчиваются по графику)')
+
+        # геолокация запрещена → демо-точка
+        await ctx.clear_permissions()
+        await page.click('#locate-btn')
+        await page.wait_for_selector('.me-dot.demo', timeout=15000)
+        toast = await page.inner_text('#toast')
+        check('геолокация запрещена → демонстрационная точка и уведомление', 'демонстрационную точку' in toast, toast)
+        check('маркер и круг точности показаны', await page.evaluate('document.querySelectorAll(".me-dot").length === 1 && document.querySelectorAll("path.leaflet-interactive, .leaflet-overlay-pane path").length > 0'))
+        cur = await page.evaluate('BTL.state.prefs.current')
+        check('ближайшая остановка подставлена как текущая', bool(cur), cur)
+
+        # клик по остановке на карте → «Я здесь»
+        await page.evaluate('BTL.map().setView([46.8236, 29.4849], 16, {animate:false})')
+        await page.wait_for_timeout(600)
+        await page.evaluate('''(() => { const m = Object.values(BTL.map()._layers).find(l => l.options && l.options.title === "ул. Лазо (Центр)"); m.fire("click"); })()''')
+        await page.wait_for_selector('.leaflet-popup .pop h3')
+        await page.wait_for_timeout(400)
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-3-stop-popup.png'))
+        pop = await page.inner_text('.leaflet-popup .pop')
+        check('остановка: ближайшие рейсы со временем по графику', 'графику' in pop or 'график ' in pop, pop.replace('\n', ' ')[:160])
+        await page.click('.leaflet-popup .actions .primary')
+        await page.wait_for_timeout(400)
+        check('остановка с карты отмечена «Я здесь»', await page.input_value('#current-stop') == 'lazo')
+
+        # целевая остановка
+        await page.select_option('#target-stop', 'pamyatnik')
+        await page.wait_for_timeout(500)
+        walk_text = await page.inner_text('#walk-info')
+        check('целевая остановка: показан путь пешком', 'Памятник' in walk_text and 'мин' in walk_text, walk_text.split('\n')[0])
+        t_normal = await page.evaluate('BTL.walkPlan().seconds')
+        await page.click('.segmented [data-pace="run"]')
+        t_run = await page.evaluate('BTL.walkPlan().seconds')
+        await page.click('.segmented [data-pace="calm"]')
+        t_calm = await page.evaluate('BTL.walkPlan().seconds')
+        check('темп меняет время подхода (спокойный > обычный > бег)', t_calm > t_normal > t_run, f'{t_calm:.0f} / {t_normal:.0f} / {t_run:.0f} с')
+        await page.click('.segmented [data-pace="normal"]')
+
+        # «Я успею?» — обычная кнопка
+        await page.click('#check-btn')
+        await page.wait_for_selector('#result:not([hidden])')
+        title = await page.inner_text('#result h3')
+        check('«Я успею?» выдаёт один из трёх ответов', title in ('Успеешь!', 'Впритык!', 'Не успеешь'), title)
+        hl = await page.evaluate('BTL.state.highlight')
+        traffic_paths = await page.evaluate('document.querySelectorAll(".leaflet-traffic-pane path").length')
+        check('маршрут подсвечен на карте с загрузкой участков', bool(hl) and traffic_paths > 3, f'{hl}, {traffic_paths} участков')
+        await page.wait_for_timeout(1200)
+
+        shots = {}
+        for want, fname in [('ok', 'desktop-4-result-ok.png'), ('tight', 'desktop-5-result-tight.png'), ('late', 'desktop-6-result-late.png')]:
+            info = await force_verdict(page, want)
+            if info:
+                await page.wait_for_timeout(1300)
+                got = await page.evaluate('document.querySelector("#result").className')
+                check(f'исход «{want}» отображается', want in got, info)
+                await page.screenshot(path=os.path.join(SHOTS, fname))
+                shots[want] = fname
+                if want == 'late':
+                    hints = await page.inner_text('#result ul')
+                    check('при «Не успеешь» есть подсказки', len(hints) > 20, hints.replace('\n', ' | ')[:200])
+            else:
+                check(f'исход «{want}» отображается', want == 'tight', 'нет подходящей машины в этот момент — «впритык» зависит от случайного расклада')
+
+        # клик по транспорту
+        await page.evaluate('BTL.map().setView([46.8236, 29.4849], 14, {animate:false})')
+        await page.wait_for_timeout(500)
+        await page.evaluate('''(() => { const v = BTL.state.vehicles.find(v => v.routeId === "t1"); const m = Object.values(BTL.map()._layers).find(l => l.getPopup && l.options && l.options.pane === "vehiclesPane" && l.options.title === "Троллейбус № 1"); m.fire("click"); m.openPopup(); })()''')
+        await page.wait_for_selector('.leaflet-popup .kv')
+        await page.wait_for_timeout(1300)
+        kv = await page.inner_text('.leaflet-popup .kv')
+        check('клик по транспорту: маршрут, скорость, ближайшая остановка', 'Скорость' in kv and 'Ближайшая остановка' in kv and ('км/ч' in kv or 'стоит' in kv), kv.replace('\n', ' '))
+        check('клик по транспорту: рейс по графику и задержка из-за пробок', 'отправление' in kv and ('графику' in kv or 'опаздывает' in kv), kv.replace('\n', ' ')[:200])
+        check('клик по транспорту подсвечивает его маршрут', await page.evaluate('BTL.state.highlight') == 't1')
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-7-vehicle-popup.png'))
+        await page.keyboard.press('Escape')
+
+        # маршруты и справка
+        await page.click('.ptab[data-tab="routes"]')
+        await page.wait_for_timeout(300)
+        check('вкладка «Маршруты» перечисляет маршруты', await page.evaluate('document.querySelectorAll(".route-item").length') >= 25)
+        await page.fill('#route-search', 'А1'); await page.wait_for_timeout(300)
+        found = await page.evaluate('[...document.querySelectorAll(".route-item")].map(e => e.dataset.route)')
+        check('поиск «А1» находит троллейбус № 1А', found == ['t1a'], found)
+        await page.click('.route-item[data-route="t1a"]'); await page.wait_for_timeout(1200)
+        sched = await page.inner_text('.sched')
+        check('карточка маршрута: интервал, первый/последний рейс, ближайшие отправления, источник', 'Интервал' in sched and 'Первый' in sched and 'Ближайшие' in sched and 'Источник' in sched, sched.replace('\n', ' ')[:200])
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-9-route-schedule.png'))
+        await page.fill('#route-search', ''); await page.wait_for_timeout(200)
+        # клик по линии маршрута на карте → расписание во всплывающем окне
+        await page.evaluate('''(() => { const L = window.L; const m = BTL.map(); const ln = Object.values(m._layers).find(l => l instanceof L.Polyline && l.getTooltip && l.getTooltip() && /№ 19А/.test(l.getTooltip().getContent())); const ll = ln.getLatLngs()[Math.floor(ln.getLatLngs().length / 2)]; ln.fire('click', { latlng: ll, originalEvent: new MouseEvent('click') }); })()''')
+        await page.wait_for_selector('.leaflet-popup .sched'); await page.wait_for_timeout(1200)
+        rp = await page.inner_text('.leaflet-popup .pop')
+        check('клик по линии маршрута показывает его расписание', '19А' in rp and 'Ближайшие' in rp, rp.replace('\n', ' ')[:160])
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-10-route-popup.png'))
+        await page.keyboard.press('Escape'); await page.evaluate('BTL.map().closePopup()')
+        await page.click('.ptab[data-tab="help"]')
+        help_text = await page.inner_text('#help-pane')
+        check('справка: ярлык и GitHub Pages', 'главный экран' in help_text and 'GitHub Pages' in help_text)
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-8-help.png'))
+        await page.click('.ptab[data-tab="trip"]')
+
+        # настройки сохраняются, выход и вход
+        await page.click('#profile-btn'); await page.click('#menu-logout')
+        await page.wait_for_selector('#auth:not([hidden])')
+        check('выход из аккаунта возвращает на экран входа', await page.is_visible('#auth-form'))
+        check('известные аккаунты для смены пользователя', 'irina@example.com' in await page.inner_text('#known-list'))
+        await page.fill('#auth-email', 'irina@example.com'); await page.fill('#auth-password', 'неверный'); await page.click('#auth-submit')
+        await page.wait_for_function('document.querySelector("#err-password").textContent.length > 0')
+        check('вход с неверным паролем отклонён', 'Неверный пароль' in await page.inner_text('#err-password'))
+        await page.fill('#auth-password', 'bendery2026'); await page.click('#auth-submit')
+        await page.wait_for_selector('#app:not([hidden])')
+        await page.wait_for_timeout(800)
+        check('после входа восстановлены остановки пользователя', await page.input_value('#current-stop') == 'lazo' and await page.input_value('#target-stop') == 'pamyatnik')
+        # второй пользователь
+        await page.click('#profile-btn'); await page.click('#menu-switch')
+        await register(page, 'oleg@example.com', 'trolley55', 'Олег')
+        check('смена пользователя: у нового свои настройки', await page.input_value('#current-stop') == '')
+        await page.reload(); await page.wait_for_selector('#app:not([hidden])')
+        check('сессия переживает перезагрузку', 'oleg@example.com' in await page.inner_text('#profile-email'))
+
+        # PWA
+        man = await page.evaluate('fetch("manifest.webmanifest").then(r=>r.json())')
+        check('манифест: имя, standalone, иконки 192/512/maskable', man['name'] == 'Бендеры Транспорт' and man['display'] == 'standalone'
+              and {'192x192', '512x512'} <= {i['sizes'] for i in man['icons']} and any(i.get('purpose') == 'maskable' for i in man['icons']))
+        await page.evaluate('navigator.serviceWorker.ready.then(() => true)')
+        await page.reload(); await page.wait_for_selector('#app:not([hidden])')
+        await page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=15000)
+        sw_ok = await page.evaluate('navigator.serviceWorker.getRegistration().then(r => !!(r && r.active))')
+        check('service worker активен', sw_ok)
+        cdp = await ctx.new_cdp_session(page)
+        inst = await cdp.send('Page.getInstallabilityErrors')
+        errs = [e.get('errorId') for e in inst.get('installabilityErrors', [])]
+        check('Chrome считает приложение устанавливаемым (ярлык)', not errs, errs or 'ошибок установки нет')
+        cached = await page.evaluate('caches.keys().then(k => Promise.all(k.map(n => caches.open(n).then(c => c.keys()).then(x => x.length)))).then(a => a.reduce((s,x)=>s+x,0))')
+        check('оболочка приложения в кеше', cached >= 15, f'{cached} файлов')
+        await ctx.set_offline(True)
+        await page.reload()
+        await page.wait_for_selector('#app:not([hidden])', timeout=15000)
+        check('приложение открывается без сети', await page.is_visible('#map'))
+        await ctx.set_offline(False)
+        await ctx.close()
+
+        # час пик и ночь через параметр ?time=
+        ctx = await browser.new_context(viewport={'width': 1440, 'height': 900}, locale='ru-RU')
+        page = await ctx.new_page()
+        await page.goto(base + '?time=08:10'); await register(page, 'peak@example.com', 'peak2026')
+        n_peak = await page.evaluate('BTL.state.vehicles.length')
+        peak = await page.inner_text('#traffic-chip')
+        await page.goto(base + '?time=03:00'); await page.wait_for_selector('#app:not([hidden])'); await page.wait_for_timeout(800)
+        night = await page.inner_text('#traffic-chip')
+        n_night = await page.evaluate('BTL.state.vehicles.length')
+        check('по графику ночью машин на линии нет, утром много', n_night == 0 and n_peak > 30, f'08:10 — {n_peak}, 03:00 — {n_night}')
+        check('пробки: утренний час пик и ночь различаются', 'час пик' in peak and 'ночь' in night, peak.replace('\n', ' ') + ' / ' + night.replace('\n', ' '))
+        await page.goto(base + '?time=17:50'); await page.wait_for_selector('#app:not([hidden])'); await wait_tiles(page)
+        await page.evaluate('BTL.setCurrent("lenina", false)')
+        await page.click('.ptab[data-tab="routes"]')
+        await page.click('.route-item[data-route="t4"]')
+        await page.wait_for_timeout(1500)
+        await page.screenshot(path=os.path.join(SHOTS, 'desktop-2-evening-peak-route.png'))
+        await ctx.close()
+
+        # геолокация в Бендерах и далеко
+        for name, coords, want_demo in [('в Бендерах', {'latitude': 46.8155, 'longitude': 29.4799}, False), ('в Кишинёве', {'latitude': 47.0105, 'longitude': 28.8638}, True)]:
+            ctx = await browser.new_context(viewport={'width': 1280, 'height': 800}, locale='ru-RU', geolocation=coords, permissions=['geolocation'])
+            page = await ctx.new_page(); await page.goto(base); await register(page, 'geo' + str(want_demo).lower() + '@example.com', 'geo12345')
+            await page.click('#locate-btn')
+            await page.wait_for_selector('.me-dot', timeout=15000); await page.wait_for_timeout(1500)
+            demo = await page.evaluate('!!document.querySelector(".me-dot.demo")')
+            txt = await page.inner_text('#toast')
+            check(f'геолокация {name}: ' + ('демо-точка' if want_demo else 'настоящая позиция'), demo == want_demo, txt)
+            await ctx.close()
+
+        # ---------------- Смартфон ----------------
+        print('Смартфон 390×844')
+        ctx = await browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='ru-RU',
+                                        geolocation={'latitude': 46.8270, 'longitude': 29.4860}, permissions=['geolocation'])
+        page = await ctx.new_page()
+        page.on('pageerror', lambda e: console_errors.append('mobile pageerror: ' + str(e)))
+        await page.goto(base + '?time=17:40'); await page.wait_for_selector('#auth:not([hidden])'); await page.wait_for_timeout(400)
+        await page.screenshot(path=os.path.join(SHOTS, 'mobile-1-auth.png'))
+        await register(page, 'mob@example.com', 'mobile2026', 'Анна')
+        await wait_tiles(page)
+        await page.click('#locate-btn'); await page.wait_for_timeout(2500)
+        panel = await page.evaluate('(() => { const r = document.querySelector("#panel").getBoundingClientRect(); return r.height / innerHeight; })()')
+        check('смартфон: шторка не закрывает карту', panel < 0.6, f'{panel:.0%} высоты')
+        overflow = await page.evaluate('document.documentElement.scrollWidth > innerWidth')
+        check('смартфон: нет горизонтальной прокрутки', not overflow)
+        await page.screenshot(path=os.path.join(SHOTS, 'mobile-2-map.png'))
+        await page.select_option('#target-stop', 'pamyatnik'); await page.wait_for_timeout(400)
+        await page.click('#check-btn'); await page.wait_for_selector('#result:not([hidden])'); await page.wait_for_timeout(1500)
+        await page.screenshot(path=os.path.join(SHOTS, 'mobile-3-result.png'))
+        await page.click('#panel-handle'); await page.wait_for_timeout(500)
+        await page.screenshot(path=os.path.join(SHOTS, 'mobile-4-sheet-full.png'))
+        await page.click('#panel-handle'); await page.wait_for_timeout(500)
+        st = await page.evaluate('document.querySelector("#panel").dataset.state')
+        check('смартфон: шторка сворачивается', st == 'collapsed')
+        await page.screenshot(path=os.path.join(SHOTS, 'mobile-5-sheet-collapsed.png'))
+        await page.click('#panel-handle'); await page.wait_for_timeout(400)
+        await page.click('.ptab[data-tab="routes"]'); await page.wait_for_timeout(300)
+        await page.click('.route-item[data-route="m13"]'); await page.wait_for_timeout(1200)
+        await page.screenshot(path=os.path.join(SHOTS, 'mobile-6-route-schedule.png'))
+        await ctx.close()
+        await browser.close()
+
+    check('нет ошибок JavaScript в консоли', not console_errors, '; '.join(console_errors[:5]))
+    httpd.shutdown()
+    passed = sum(r['ok'] for r in results)
+    report = {'run_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'passed': passed, 'total': len(results), 'checks': results}
+    with open(os.path.join(ROOT, 'docs', 'e2e-report.json'), 'w', encoding='utf-8') as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    print(f'\nИтого: {passed} из {len(results)} проверок пройдено')
+    return 0 if passed == len(results) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(asyncio.run(main()))

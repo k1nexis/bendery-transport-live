@@ -1,0 +1,1247 @@
+/*
+ * Бендеры Транспорт Live — интерфейс: вход, карта Leaflet, транспорт, «Я успею?».
+ * Расчёты — в js/core.js, аккаунты — в js/auth.js, данные маршрутов — в js/data.js.
+ */
+(function () {
+  'use strict';
+
+  var C = window.BTLCore;
+  var Auth = window.BTLAuth;
+  var DATA = window.BENDERY_DATA;
+  var SCHED = window.BENDERY_SCHEDULES || { routes: {}, sources: {} };
+
+  // ---------- время (можно задать ?time=08:15 для проверки часов пик) ----------
+  var timeOffsetMs = 0;
+  var timeOverridden = false;
+  (function () {
+    var m = /[?&]time=(\d{1,2}):(\d{2})/.exec(location.search);
+    if (!m) return;
+    var now = new Date();
+    var clock = C.cityClock(now);
+    var wantMin = (+m[1]) * 60 + (+m[2]);
+    var haveMin = clock.hour * 60 + clock.minute;
+    timeOffsetMs = (wantMin - haveMin) * 60000 - clock.second * 1000;
+    timeOverridden = true;
+  })();
+  function now() { return new Date(Date.now() + timeOffsetMs); }
+
+  // ---------- утилиты DOM ----------
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'class') e.className = attrs[k];
+      else if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'html') e.innerHTML = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function clockText(d) { var c = C.cityClock(d); return pad(c.hour) + ':' + pad(c.minute); }
+
+  var toastTimer = null;
+  function toast(msg, kind, ms) {
+    var t = $('#toast');
+    t.textContent = msg; t.className = 'toast' + (kind ? ' ' + kind : ''); t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, ms || 4500);
+  }
+
+  // ---------- данные ----------
+  var STOPS = DATA.stops; // id -> {name, lat, lng}
+  var ROUTES = DATA.routes.map(function (r) { return C.prepareRoute(r, STOPS, SCHED.routes[r.id]); });
+
+  // Плотность рейсов по часам (будний день) из опубликованных графиков — вход расчёта пробок.
+  (function () {
+    var counts = new Array(24).fill(0), probe = new Date(Date.UTC(2026, 11, 1, 10, 0)); // вторник
+    ROUTES.forEach(function (r) { C.tripsForDay(r, probe).forEach(function (t) { counts[Math.floor(t.depMin / 60) % 24]++; }); });
+    var mx = Math.max.apply(null, counts) || 1;
+    C.setScheduleDensity(counts.map(function (c) { return c / mx; }));
+  })();
+  var ROUTE_BY_ID = {};
+  ROUTES.forEach(function (r) { ROUTE_BY_ID[r.id] = r; });
+  var STOP_ROUTES = {}; // stopId -> [{route, index}]
+  ROUTES.forEach(function (r) {
+    r.stops.forEach(function (s, i) { (STOP_ROUTES[s.id] = STOP_ROUTES[s.id] || []).push({ route: r, index: i }); });
+  });
+  var STOP_IDS = Object.keys(STOPS).filter(function (id) { return STOP_ROUTES[id]; })
+    .sort(function (a, b) { return STOPS[a].name.localeCompare(STOPS[b].name, 'ru'); });
+
+  function routeLabel(r) { return (r.type === 'bus' ? 'Льготный автобус' : C.TYPES[r.type].label) + ' № ' + r.ref; }
+  function routeAliases(r) { var sc = SCHED.routes[r.id]; return (sc && sc.alias) || []; }
+  function dirTerminal(r, dir) { return dir === 'l' ? 'по кольцу' : (dir === 'f' ? r.terminalB : r.terminalA); }
+  function bullet(r) { return el('span', { class: 'bullet ' + r.type, text: r.ref }); }
+  function stopLatLng(id) { return [STOPS[id].lat, STOPS[id].lng]; }
+
+  // ---------- состояние ----------
+  var state = {
+    user: null,
+    prefs: { pace: 'normal', current: null, target: null, filter: 'all', route: 'auto' },
+    vehicles: [],
+    userPos: null,          // {lat, lng, accuracy, demo, label}
+    highlight: null,        // id маршрута
+    pickedVehicle: null,    // id машины, выбранной в списке прибытий
+    lastCheck: null,
+    sheet: 'half'
+  };
+
+  function savePrefs() {
+    if (!state.user) return;
+    try { localStorage.setItem(Auth.prefsKey(state.user.email), JSON.stringify(state.prefs)); } catch (e) { /* хранилище заполнено */ }
+  }
+  function loadPrefs() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(Auth.prefsKey(state.user.email))); } catch (e) { p = null; }
+    state.prefs = Object.assign({ pace: 'normal', current: null, target: null, filter: 'all', route: 'auto' }, p || {});
+    if (state.prefs.current && !STOPS[state.prefs.current]) state.prefs.current = null;
+    if (state.prefs.target && !STOPS[state.prefs.target]) state.prefs.target = null;
+    if (!C.PACES[state.prefs.pace]) state.prefs.pace = 'normal';
+  }
+
+  // =====================================================================
+  //  ВХОД И РЕГИСТРАЦИЯ
+  // =====================================================================
+  var authMode = 'login';
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    $('#tab-login').setAttribute('aria-selected', String(mode === 'login'));
+    $('#tab-register').setAttribute('aria-selected', String(mode === 'register'));
+    $all('[data-only="register"]').forEach(function (n) { n.hidden = mode !== 'register'; });
+    $('#auth-submit').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+    $('#auth-password').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+    $('#auth-switch').innerHTML = mode === 'login'
+      ? 'Нет аккаунта? <button type="button" class="link" data-mode="register">Зарегистрироваться</button>'
+      : 'Уже есть аккаунт? <button type="button" class="link" data-mode="login">Войти</button>';
+    clearAuthErrors();
+  }
+
+  function clearAuthErrors() {
+    ['email', 'password', 'password2', 'form'].forEach(function (f) {
+      var e = $('#err-' + f); if (e) e.textContent = '';
+      var i = $('#auth-' + f); if (i) i.removeAttribute('aria-invalid');
+    });
+  }
+  function showAuthError(field, msg) {
+    var target = $('#err-' + field) || $('#err-form');
+    target.textContent = msg;
+    var input = $('#auth-' + field);
+    if (input) { input.setAttribute('aria-invalid', 'true'); input.focus(); }
+  }
+
+  function renderKnownAccounts() {
+    var list = Auth.knownAccounts();
+    var box = $('#known-accounts'), wrap = $('#known-list');
+    wrap.innerHTML = '';
+    box.hidden = list.length === 0;
+    list.forEach(function (u) {
+      wrap.appendChild(el('button', {
+        type: 'button', text: u.name ? u.name + ' · ' + u.email : u.email,
+        onclick: function () { setAuthMode('login'); $('#auth-email').value = u.email; $('#auth-password').value = ''; $('#auth-password').focus(); }
+      }));
+    });
+  }
+
+  function initAuth() {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mode]');
+      if (b && $('#auth').contains(b)) setAuthMode(b.getAttribute('data-mode'));
+    });
+    $('#pw-toggle').addEventListener('click', function () {
+      var i = $('#auth-password');
+      var show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      this.textContent = show ? 'Скрыть' : 'Показать';
+      this.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+    });
+    $('#auth-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      clearAuthErrors();
+      var email = $('#auth-email').value.trim();
+      var pass = $('#auth-password').value;
+      if (!C.validateEmail(email)) return showAuthError('email', 'Введите корректный email, например ivan@mail.ru');
+      if (pass.length < Auth.MIN_PASSWORD) return showAuthError('password', 'Пароль должен быть не короче ' + Auth.MIN_PASSWORD + ' символов');
+      if (authMode === 'register' && pass !== $('#auth-password2').value) return showAuthError('password2', 'Пароли не совпадают');
+      var btn = $('#auth-submit');
+      btn.disabled = true; btn.textContent = authMode === 'login' ? 'Проверяем…' : 'Создаём…';
+      var p = authMode === 'login' ? Auth.login(email, pass) : Auth.register(email, pass, $('#auth-name').value);
+      p.then(function (session) {
+        $('#auth-form').reset();
+        enterApp(session, authMode === 'register');
+      }).catch(function (err) {
+        showAuthError(err.field || 'form', err.message || 'Не удалось войти');
+      }).then(function () {
+        btn.disabled = false; btn.textContent = authMode === 'login' ? 'Войти' : 'Создать аккаунт';
+      });
+    });
+  }
+
+  function showAuth() {
+    stopLoops();
+    $('#app').hidden = true;
+    $('#auth').hidden = false;
+    setAuthMode(Auth.knownAccounts().length ? 'login' : 'register');
+    renderKnownAccounts();
+    document.title = 'Вход — Бендеры Транспорт Live';
+  }
+
+  function enterApp(session, isNew) {
+    state.user = session;
+    loadPrefs();
+    $('#auth').hidden = true;
+    $('#app').hidden = false;
+    document.title = 'Бендеры Транспорт Live';
+    var name = session.name || session.email.split('@')[0];
+    $('#avatar-letter').textContent = name.charAt(0).toUpperCase();
+    $('#profile-name').textContent = name;
+    $('#profile-email').textContent = session.email;
+    startApp();
+    toast(isNew ? 'Аккаунт создан. Добро пожаловать, ' + name + '!' : 'Вы вошли как ' + session.email);
+  }
+
+  // =====================================================================
+  //  КАРТА
+  // =====================================================================
+  var map = null, layers = {};
+
+  function initMap() {
+    if (map) { setTimeout(function () { map.invalidateSize(); }, 50); return; }
+    map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 19, tap: true })
+      .setView([C.CITY_CENTER.lat, C.CITY_CENTER.lng], 14);
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+    // Стандартная карта улиц OpenStreetMap с подписями улиц и районов.
+    // Запасной слой — OSM France (тот же стиль данных, другой сервер); переключается
+    // автоматически, если основной сервер не отдаёт тайлы.
+    var attribution = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a>';
+    var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: attribution });
+    var osmfr = L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
+      subdomains: 'abc', maxZoom: 20, attribution: attribution + ' · сервер <a href="https://www.openstreetmap.fr" target="_blank" rel="noopener">OSM France</a>'
+    });
+    osm.addTo(map);
+    var tileErrors = 0, switched = false;
+    osm.on('tileerror', function () {
+      tileErrors++;
+      if (!switched && tileErrors >= 6 && map.hasLayer(osm)) {
+        switched = true; map.removeLayer(osm); osmfr.addTo(map);
+        toast('Основной сервер карты не отвечает — переключились на резервный OpenStreetMap.', 'warn');
+      }
+    });
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Приблизить', zoomOutTitle: 'Отдалить' }).addTo(map);
+    L.control.layers({ 'Карта улиц OpenStreetMap': osm, 'OpenStreetMap (резервный сервер)': osmfr }, null, { position: 'topright' }).addTo(map);
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+    map.createPane('routesPane').style.zIndex = 410;
+    map.createPane('trafficPane').style.zIndex = 420;
+    map.createPane('walkPane').style.zIndex = 430;
+    map.createPane('stopsPane').style.zIndex = 450;
+    map.createPane('vehiclesPane').style.zIndex = 620;
+
+    layers.routes = L.layerGroup().addTo(map);
+    layers.traffic = L.layerGroup().addTo(map);
+    layers.walk = L.layerGroup().addTo(map);
+    layers.stops = L.layerGroup().addTo(map);
+    layers.vehicles = L.layerGroup().addTo(map);
+    layers.me = L.layerGroup().addTo(map);
+
+    drawRoutes();
+    drawStops();
+    map.on('click', function () { if (state.highlight && !state.lastCheck) setHighlight(null); });
+  }
+
+  // ---------- маршруты на карте ----------
+  var routeLines = {};
+  function drawRoutes() {
+    ROUTES.forEach(function (r) {
+      var latlngs = r.points.map(function (p) { return [p.lat, p.lng]; });
+      var casing = L.polyline(latlngs, { pane: 'routesPane', color: '#ffffff', weight: 7, opacity: 0.0, interactive: false });
+      var line = L.polyline(latlngs, { pane: 'routesPane', color: C.TYPES[r.type].color, weight: 4, opacity: 0.55, lineJoin: 'round' });
+      line.on('click', function (e) {
+        L.DomEvent.stopPropagation(e);
+        setHighlight(r.id, false);
+        L.popup({ maxWidth: 320, autoPanPaddingTopLeft: popupPad() }).setLatLng(e.latlng).setContent(routePopup(r)).openOn(map);
+      });
+      line.bindTooltip(routeLabel(r) + ': ' + r.name, { sticky: true, direction: 'top', opacity: 0.95 });
+      routeLines[r.id] = { line: line, casing: casing };
+      casing.addTo(layers.routes); line.addTo(layers.routes);
+    });
+  }
+
+  function routePopup(r) {
+    var wrap = el('div', { class: 'pop' });
+    wrap.appendChild(el('h3', {}, [bullet(r), ' ', routeLabel(r)]));
+    wrap.appendChild(el('div', { class: 'sub', text: r.name }));
+    wrap.appendChild(scheduleBlock(r));
+    return wrap;
+  }
+
+  /** Отступ автопрокрутки попапов: на ПК слева панель, сверху шапка и фильтры. */
+  function popupPad() { return window.innerWidth >= 900 ? L.point(430, 150) : L.point(16, 130); }
+
+  function typeVisible(type) { return state.prefs.filter === 'all' || state.prefs.filter === type; }
+
+  function styleRoutes() {
+    ROUTES.forEach(function (r) {
+      var o = routeLines[r.id];
+      var visible = typeVisible(r.type);
+      var hl = state.highlight;
+      if (!visible && hl !== r.id) { o.line.setStyle({ opacity: 0, weight: 4 }); o.casing.setStyle({ opacity: 0 }); return; }
+      if (hl && hl !== r.id) { o.line.setStyle({ opacity: 0.16, weight: 3 }); o.casing.setStyle({ opacity: 0 }); }
+      else if (hl === r.id) { o.line.setStyle({ opacity: 0.95, weight: 6 }); o.casing.setStyle({ opacity: 0.95, weight: 11 }); o.casing.bringToFront(); o.line.bringToFront(); }
+      else { o.line.setStyle({ opacity: 0.55, weight: 4 }); o.casing.setStyle({ opacity: 0 }); }
+    });
+  }
+
+  /** Загрузка участков выделенного маршрута — цветные отрезки поверх линии. */
+  function drawTraffic() {
+    layers.traffic.clearLayers();
+    var r = state.highlight && ROUTE_BY_ID[state.highlight];
+    if (!r) return;
+    var t = now(), stepM = 250, seg = [], lastColor = null;
+    for (var d = 0; d <= r.length; d += stepM) {
+      var a = C.locate(r, d), b = C.locate(r, Math.min(r.length, d + stepM));
+      var mid = C.locate(r, Math.min(r.length, d + stepM / 2));
+      var lvl = C.congestionLevel(C.congestionAt(mid.lat, mid.lng, t));
+      // точки внутри отрезка — чтобы цветная линия шла по дороге
+      var pts = [[a.lat, a.lng]];
+      for (var i = 0; i < r.cum.length; i++) if (r.cum[i] > d && r.cum[i] < d + stepM) pts.push([r.points[i].lat, r.points[i].lng]);
+      pts.push([b.lat, b.lng]);
+      L.polyline(pts, { pane: 'trafficPane', color: lvl.color, weight: 5, opacity: 0.95, interactive: false, lineCap: 'butt' }).addTo(layers.traffic);
+    }
+  }
+
+  function setHighlight(routeId, fit) {
+    state.highlight = routeId;
+    styleRoutes();
+    drawTraffic();
+    styleVehicles();
+    renderRouteList();
+    if (routeId && fit) {
+      var r = ROUTE_BY_ID[routeId];
+      map.flyToBounds(routeLines[r.id].line.getBounds(), { padding: fitPadding(), duration: 0.8, maxZoom: 15 });
+    }
+  }
+
+  function fitPadding() {
+    var desktop = window.innerWidth >= 900;
+    return desktop ? [60, 60] : [40, 40];
+  }
+  function fitOptions(maxZoom) {
+    var desktop = window.innerWidth >= 900;
+    if (desktop) return { paddingTopLeft: [420, 140], paddingBottomRight: [70, 50], maxZoom: maxZoom || 16, duration: 0.8 };
+    var sheet = $('#panel').getBoundingClientRect();
+    var bottomPad = Math.max(40, window.innerHeight - sheet.top + 20);
+    return { paddingTopLeft: [30, 120], paddingBottomRight: [30, bottomPad], maxZoom: maxZoom || 16, duration: 0.8 };
+  }
+
+  // ---------- остановки ----------
+  var stopMarkers = {};
+  function stopIcon(id) {
+    var cls = 'stop-pin';
+    if (id === state.prefs.current) cls += ' is-current';
+    if (id === state.prefs.target) cls += ' is-target';
+    return L.divIcon({ className: '', html: '<div class="' + cls + '"></div>', iconSize: [14, 14], iconAnchor: [7, 7], popupAnchor: [0, -8] });
+  }
+
+  function drawStops() {
+    STOP_IDS.forEach(function (id) {
+      var m = L.marker(stopLatLng(id), { icon: stopIcon(id), pane: 'stopsPane', title: STOPS[id].name, keyboard: true, riseOnHover: true });
+      m.bindPopup(function () { return stopPopup(id); }, { maxWidth: 300, autoPanPaddingTopLeft: popupPad(), autoPanPaddingBottomRight: L.point(20, 40) });
+      m.on('popupopen', function () { openPopup = { kind: 'stop', id: id, marker: m }; });
+      m.on('popupclose', function () { if (openPopup && openPopup.marker === m) openPopup = null; });
+      stopMarkers[id] = m;
+    });
+    refreshStops();
+  }
+
+  function refreshStops() {
+    STOP_IDS.forEach(function (id) {
+      var m = stopMarkers[id];
+      var visible = STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); }) || id === state.prefs.current || id === state.prefs.target;
+      if (visible && !layers.stops.hasLayer(m)) layers.stops.addLayer(m);
+      if (!visible && layers.stops.hasLayer(m)) layers.stops.removeLayer(m);
+      m.setIcon(stopIcon(id));
+      if (id === state.prefs.current || id === state.prefs.target) {
+        m.unbindTooltip();
+        m.bindTooltip(id === state.prefs.current ? 'Я здесь' : 'Цель', { permanent: true, direction: 'right', offset: [10, 0], className: 'stop-tag ' + (id === state.prefs.target ? 'target' : ''), opacity: 1 });
+      } else if (m.getTooltip()) {
+        m.unbindTooltip();
+      }
+    });
+  }
+
+  function flashStop(id) {
+    var m = stopMarkers[id]; if (!m) return;
+    var node = m.getElement() && m.getElement().querySelector('.stop-pin');
+    if (node) { node.classList.remove('is-flash'); void node.offsetWidth; node.classList.add('is-flash'); }
+  }
+
+  function stopPopup(id) {
+    var wrap = el('div', { class: 'pop' });
+    wrap.appendChild(el('h3', { text: STOPS[id].name }));
+    var routes = el('div', { class: 'routes' });
+    STOP_ROUTES[id].forEach(function (x) { routes.appendChild(bullet(x.route)); });
+    wrap.appendChild(routes);
+    var list = el('table', { 'data-k': 'arrivals' });
+    wrap.appendChild(list);
+    fillStopArrivals(list, id);
+    wrap.appendChild(el('div', { class: 'actions' }, [
+      el('button', { type: 'button', class: 'primary', text: id === state.prefs.current ? '✓ Я здесь' : 'Я здесь', onclick: function () { setCurrent(id, true); map.closePopup(); } }),
+      el('button', { type: 'button', text: id === state.prefs.target ? '✓ Цель' : 'Иду сюда (цель)', onclick: function () { setTarget(id, true); map.closePopup(); } })
+    ]));
+    wrap.appendChild(el('p', { class: 'fine', text: 'По опубликованному графику с автоматическим учётом пробок. Не GPS.' }));
+    return wrap;
+  }
+
+  function fillStopArrivals(table, id) {
+    var arr = arrivalsAt(id, 'auto', 5);
+    table.innerHTML = '';
+    if (!arr.length) { table.appendChild(el('tr', {}, [el('td', { text: 'В ближайшие 2 часа рейсов по графику нет' })])); return; }
+    arr.forEach(function (a) {
+      table.appendChild(el('tr', {}, [
+        el('td', {}, [bullet(a.route), ' → ' + dirTerminal(a.route, a.dir)]),
+        el('td', { class: 'eta-cell', html: esc(C.formatShortEta(a.seconds)) + '<small>' + esc(arrivalNote(a)) + '</small>' })
+      ]));
+    });
+  }
+
+  /** «по графику 08:21» или «график 08:21, +3 мин пробки». */
+  function arrivalNote(a) {
+    var planned = clockText(new Date(a.plannedAt));
+    var d = Math.round(a.delay / 60);
+    return d >= 1 ? 'график ' + planned + ' · +' + d + ' мин' : 'по графику ' + planned;
+  }
+
+  // ---------- транспорт ----------
+  var vehicleMarkers = {};
+  var vehicleById = {};
+  /** Синхронизирует машины на карте с рейсами, которые сейчас на линии по графику. */
+  function syncFleet() {
+    var t = now(), alive = {}, changed = false;
+    ROUTES.forEach(function (r) {
+      C.activeTrips(r, t).forEach(function (trip) {
+        alive[trip.id] = true;
+        if (vehicleById[trip.id]) return;
+        var v = C.vehicleForTrip(r, trip);
+        C.updateVehicle(r, v, t);
+        vehicleById[v.id] = v;
+        state.vehicles.push(v);
+        var html = '<div class="veh ' + r.type + '"><div class="veh-arrow"></div><div class="veh-body">' + esc(r.ref) + '</div></div>';
+        var pos = C.locate(r, v.s);
+        var m = L.marker([pos.lat, pos.lng], {
+          icon: L.divIcon({ className: '', html: html, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] }),
+          pane: 'vehiclesPane', keyboard: false, title: routeLabel(r)
+        });
+        m.bindPopup(function () { return vehiclePopup(v); }, { maxWidth: 290, autoPanPaddingTopLeft: popupPad() });
+        m.on('click', function () { setHighlight(r.id, false); });
+        m.on('popupopen', function () { openPopup = { kind: 'vehicle', id: v.id, marker: m }; });
+        m.on('popupclose', function () { if (openPopup && openPopup.marker === m) openPopup = null; });
+        vehicleMarkers[v.id] = m;
+        changed = true;
+      });
+    });
+    state.vehicles = state.vehicles.filter(function (v) {
+      if (alive[v.id]) return true;
+      var m = vehicleMarkers[v.id];
+      if (m) { if (openPopup && openPopup.marker === m) map.closePopup(); layers.vehicles.removeLayer(m); }
+      delete vehicleMarkers[v.id]; delete vehicleById[v.id];
+      changed = true;
+      return false;
+    });
+    if (changed) { updateCounts(); styleVehicles(); }
+  }
+
+  function resetFleet() {
+    layers.vehicles.clearLayers();
+    vehicleMarkers = {}; vehicleById = {}; state.vehicles = [];
+    syncFleet();
+  }
+
+  function updateCounts() {
+    var counts = { all: 0, trolleybus: 0, minibus: 0, bus: 0 };
+    state.vehicles.forEach(function (v) { var t = ROUTE_BY_ID[v.routeId].type; counts[t]++; counts.all++; });
+    $all('[data-count]').forEach(function (n) { n.textContent = counts[n.getAttribute('data-count')]; });
+  }
+
+  function styleVehicles() {
+    state.vehicles.forEach(function (v) {
+      var r = ROUTE_BY_ID[v.routeId], m = vehicleMarkers[v.id];
+      var visible = typeVisible(r.type) || state.highlight === r.id;
+      if (visible && !layers.vehicles.hasLayer(m)) layers.vehicles.addLayer(m);
+      if (!visible && layers.vehicles.hasLayer(m)) layers.vehicles.removeLayer(m);
+      var node = m.getElement() && m.getElement().querySelector('.veh');
+      if (node) {
+        node.classList.toggle('is-dim', !!state.highlight && state.highlight !== r.id);
+        node.classList.toggle('is-picked', state.pickedVehicle === v.id);
+      }
+    });
+  }
+
+  function renderVehicleMarkers() {
+    state.vehicles.forEach(function (v) {
+      var m = vehicleMarkers[v.id];
+      if (!layers.vehicles.hasLayer(m)) return;
+      var r = ROUTE_BY_ID[v.routeId];
+      var pos = C.locate(r, v.s);
+      m.setLatLng([pos.lat, pos.lng]);
+      var root = m.getElement();
+      if (!root) return;
+      var arrow = root.querySelector('.veh-arrow');
+      if (arrow) {
+        var prev = v._brg === undefined ? pos.bearing : v._brg;
+        var delta = ((pos.bearing - prev + 540) % 360) - 180; // кратчайший поворот
+        v._brg = prev + delta;
+        arrow.style.transform = 'rotate(' + v._brg.toFixed(1) + 'deg)';
+      }
+      var veh = root.querySelector('.veh');
+      if (veh) veh.classList.toggle('is-stopped', v.dwell > 0);
+      if (veh) veh.classList.toggle('is-late', v.delay >= 180);
+    });
+  }
+
+  function vehiclePopup(v) {
+    var r = ROUTE_BY_ID[v.routeId];
+    var wrap = el('div', { class: 'pop' });
+    wrap.appendChild(el('h3', {}, [bullet(r), ' ', routeLabel(r)]));
+    wrap.appendChild(el('div', { class: 'sub', text: r.name }));
+    var kv = el('div', { class: 'kv' });
+    function row(label, key) { kv.appendChild(el('span', { text: label })); kv.appendChild(el('b', { 'data-k': key })); }
+    row('Направление', 'dir'); row('Рейс', 'trip'); row('Скорость', 'speed'); row('Ближайшая остановка', 'next'); row('Прибытие', 'nexteta'); row('Относительно графика', 'delay'); row('Загрузка участка', 'load');
+    wrap.appendChild(kv);
+    wrap.appendChild(el('div', { class: 'actions' }, [
+      el('button', { type: 'button', class: 'primary', text: 'Показать маршрут', onclick: function () { setHighlight(r.id, true); map.closePopup(); } }),
+      el('button', { type: 'button', text: 'Выбрать для «Я успею?»', onclick: function () { chooseVehicle(v); map.closePopup(); } })
+    ]));
+    wrap.appendChild(el('p', { class: 'fine', text: 'Положение рассчитано по графику рейса и пробкам, это не GPS.' }));
+    fillVehiclePopup(wrap, v);
+    return wrap;
+  }
+
+  function fillVehiclePopup(wrap, v) {
+    var r = ROUTE_BY_ID[v.routeId], t = now();
+    var pos = C.locate(r, v.s);
+    var ns = C.nextStop(r, v, t);
+    var lvl = C.congestionLevel(C.congestionAt(pos.lat, pos.lng, t));
+    function set(k, text) { var n = wrap.querySelector('[data-k="' + k + '"]'); if (n) n.textContent = text; }
+    set('dir', '→ ' + C.headingTerminal(r, v));
+    set('trip', 'отправление ' + C.fmtHM(v.trip.depMin) + ' от «' + (v.trip.dir === 'b' ? r.terminalB : r.terminalA) + '»');
+    set('speed', v.dwell > 0 ? 'стоит на остановке' : Math.round(v.speed * 3.6) + ' км/ч');
+    set('next', ns ? ns.stop.name : '—');
+    set('nexteta', !ns ? '—' : (ns.here && v.dwell > 0 ? 'стоит здесь' : C.formatShortEta(ns.seconds) + ' · ' + C.formatDistance(ns.meters)));
+    var dm = Math.round(v.delay / 60);
+    set('delay', dm >= 1 ? 'опаздывает на ' + dm + ' мин из-за пробок' : 'идёт по графику');
+    set('load', lvl.label + ' (' + lvl.score + '/10)');
+  }
+
+  /** Пользователь выбрал машину в попапе — подставляем её маршрут и ближайшую остановку по ходу. */
+  function chooseVehicle(v) {
+    var r = ROUTE_BY_ID[v.routeId];
+    var dest = walkDest();
+    var idx = dest ? indexOnRoute(r, dest) : -1;
+    if (idx < 0) {
+      var ns = C.nextStop(r, v, now());
+      if (ns) setCurrent(ns.stop.id, false);
+      toast('Остановка «' + (ns ? ns.stop.name : '') + '» — ближайшая по ходу этой машины, отмечена как текущая.');
+      dest = walkDest(); idx = indexOnRoute(r, dest);
+    }
+    var eta = C.etaToStop(r, v, idx, now(), 'any');
+    state.prefs.route = r.id + ':' + (eta ? eta.dir : 'any');
+    state.pickedVehicle = v.id;
+    savePrefs();
+    renderRouteSelect();
+    setHighlight(r.id, false);
+    updateTrip();
+    openSheet('half');
+  }
+
+  function indexOnRoute(r, stopId) {
+    for (var i = 0; i < r.stops.length; i++) if (r.stops[i].id === stopId) return i;
+    return -1;
+  }
+
+  /** Машина рейса: на линии — объект с маркером, ещё не вышел — рейс без маркера. */
+  var pendingVehicles = {};
+  function vehicleOf(route, trip) {
+    if (vehicleById[trip.id]) return vehicleById[trip.id];
+    if (Object.keys(pendingVehicles).length > 3000) pendingVehicles = {};
+    if (!pendingVehicles[trip.id]) { var v = C.vehicleForTrip(route, trip); v.s = trip.dir === 'b' ? route.length : 0; v.pending = true; pendingVehicles[trip.id] = v; }
+    return pendingVehicles[trip.id];
+  }
+
+  /** Ближайшие прибытия к остановке по графику (вышедшие и ещё не отправившиеся рейсы). */
+  function arrivalsAt(stopId, routeChoice, limit) {
+    if (!stopId || !STOP_ROUTES[stopId]) return [];
+    var t = now(), out = [];
+    var wantRoute = null, wantDir = null;
+    if (routeChoice && routeChoice !== 'auto') { var parts = routeChoice.split(':'); wantRoute = parts[0]; wantDir = parts[1]; }
+    STOP_ROUTES[stopId].forEach(function (x) {
+      var r = x.route;
+      if (wantRoute && r.id !== wantRoute) return;
+      if (!wantRoute && !typeVisible(r.type)) return;
+      C.upcomingArrivals(r, x.index, t, wantDir || 'any', 150).forEach(function (a) {
+        out.push({ vehicle: vehicleOf(r, a.trip), route: r, index: x.index, dir: a.dir, seconds: a.seconds, freeSeconds: a.freeSeconds,
+          delay: a.delay, plannedAt: a.plannedAt, departed: a.departed });
+      });
+    });
+    out.sort(function (a, b) { return a.seconds - b.seconds; });
+    return limit ? out.slice(0, limit) : out;
+  }
+
+  // =====================================================================
+  //  ГЕОЛОКАЦИЯ
+  // =====================================================================
+  var meMarker = null, meCircle = null;
+
+  function showUserPosition(pos) {
+    state.userPos = pos;
+    layers.me.clearLayers();
+    meCircle = L.circle([pos.lat, pos.lng], { radius: Math.max(15, pos.accuracy || 50), color: pos.demo ? '#7b4dd6' : '#1c64d8', weight: 1.5, fillOpacity: 0.12, interactive: false }).addTo(layers.me);
+    meMarker = L.marker([pos.lat, pos.lng], {
+      icon: L.divIcon({ className: '', html: '<div class="me-dot' + (pos.demo ? ' demo' : '') + '"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }),
+      zIndexOffset: 1000, title: pos.demo ? 'Демонстрационная точка' : 'Вы здесь'
+    }).addTo(layers.me);
+    meMarker.bindPopup(pos.demo
+      ? '<div class="pop"><h3>Демонстрационная точка</h3><div class="sub">' + esc(pos.label) + '</div><p class="fine">Настоящие координаты недоступны, поэтому расчёты идут от этой точки.</p></div>'
+      : '<div class="pop"><h3>Вы здесь</h3><div class="sub">Точность ± ' + Math.round(pos.accuracy) + ' м</div></div>');
+  }
+
+  function locateMe() {
+    var btn = $('#locate-btn');
+    btn.classList.add('is-busy'); btn.disabled = true;
+    function done() { btn.classList.remove('is-busy'); btn.disabled = false; }
+
+    function fallback(reason) {
+      done();
+      var p = C.DEMO_POINT;
+      showUserPosition({ lat: p.lat, lng: p.lng, accuracy: 60, demo: true, label: p.label });
+      map.flyTo([p.lat, p.lng], 16, { duration: 1.4 });
+      autoPickNearestStop(true);
+      toast(reason + ' Показываем демонстрационную точку: ' + p.label + '. Расчёты идут от неё.', 'warn', 7000);
+    }
+
+    if (!('geolocation' in navigator)) return fallback('Геолокация недоступна в этом браузере.');
+    navigator.geolocation.getCurrentPosition(function (g) {
+      var pos = { lat: g.coords.latitude, lng: g.coords.longitude, accuracy: g.coords.accuracy || 50, demo: false };
+      if (!C.isNearCity(pos)) {
+        var km = C.distance(pos, C.CITY_CENTER) / 1000;
+        return fallback('Вы примерно в ' + (km >= 10 ? Math.round(km) : km.toFixed(1).replace('.', ',')) + ' км от Бендер.');
+      }
+      done();
+      showUserPosition(pos);
+      map.flyTo([pos.lat, pos.lng], 16, { duration: 1.2 });
+      autoPickNearestStop(false);
+    }, function (err) {
+      var msg = err && err.code === 1 ? 'Доступ к геолокации запрещён.'
+        : err && err.code === 3 ? 'Не удалось определить место за 10 секунд.'
+        : 'Координаты сейчас недоступны.';
+      fallback(msg);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  }
+
+  function nearestStop(pos) {
+    var best = null;
+    STOP_IDS.forEach(function (id) {
+      if (!STOP_ROUTES[id].some(function (x) { return typeVisible(x.route.type); })) return;
+      var d = C.distance(pos, STOPS[id]);
+      if (!best || d < best.d) best = { id: id, d: d };
+    });
+    return best;
+  }
+
+  function autoPickNearestStop(isDemo) {
+    var n = nearestStop(state.userPos);
+    if (!n) return;
+    setCurrent(n.id, false);
+    if (!isDemo) toast('Ближайшая остановка — «' + STOPS[n.id].name + '», ' + C.formatDistance(n.d) + '. Отмечена как текущая.');
+  }
+
+  // =====================================================================
+  //  ПОЕЗДКА: текущая и целевая остановки, темп, «Я успею?»
+  // =====================================================================
+  function stopOptionLabel(id) {
+    var refs = STOP_ROUTES[id].map(function (x) { return x.route.ref; });
+    refs = refs.filter(function (v, i) { return refs.indexOf(v) === i; });
+    return STOPS[id].name + ' — ' + refs.join(', ');
+  }
+
+  function fillStopSelect(sel, placeholder, value) {
+    sel.innerHTML = '';
+    sel.appendChild(el('option', { value: '', text: placeholder }));
+    STOP_IDS.forEach(function (id) { sel.appendChild(el('option', { value: id, text: stopOptionLabel(id) })); });
+    sel.value = value || '';
+  }
+
+  function setCurrent(id, fly) {
+    state.prefs.current = id || null;
+    if (state.prefs.target === id) state.prefs.target = null;
+    state.pickedVehicle = null;
+    state.lastCheck = null;
+    $('#current-stop').value = id || '';
+    $('#target-stop').value = state.prefs.target || '';
+    savePrefs(); refreshStops(); renderRouteSelect(); updateTrip(); hideResult();
+    if (id) { flashStop(id); if (fly) map.flyTo(stopLatLng(id), Math.max(map.getZoom(), 15), { duration: 0.8 }); }
+  }
+
+  function setTarget(id, fly) {
+    if (id && id === state.prefs.current) { toast('Это ваша текущая остановка — выберите другую как цель.'); $('#target-stop').value = state.prefs.target || ''; return; }
+    state.prefs.target = id || null;
+    state.pickedVehicle = null;
+    state.lastCheck = null;
+    $('#target-stop').value = id || '';
+    savePrefs(); refreshStops(); renderRouteSelect(); updateTrip(); hideResult();
+    if (id) {
+      flashStop(id);
+      if (!state.prefs.current && !state.userPos) toast('Отметьте и текущую остановку «Я здесь», чтобы посчитать путь до цели.');
+      if (fly) map.flyTo(stopLatLng(id), Math.max(map.getZoom(), 15), { duration: 0.8 });
+    }
+  }
+
+  /** Куда идём пешком: целевая остановка, иначе текущая. */
+  function walkDest() { return state.prefs.target || state.prefs.current || null; }
+
+  /** Откуда идём: от текущей остановки к целевой; без цели — от своего положения к текущей. */
+  function walkOrigin() {
+    if (state.prefs.target) {
+      if (state.prefs.current) return { lat: STOPS[state.prefs.current].lat, lng: STOPS[state.prefs.current].lng, label: 'от остановки «' + STOPS[state.prefs.current].name + '»', kind: 'stop' };
+      if (state.userPos) return { lat: state.userPos.lat, lng: state.userPos.lng, label: state.userPos.demo ? 'от демонстрационной точки' : 'от вашего местоположения', kind: 'me' };
+      return null;
+    }
+    if (state.prefs.current && state.userPos) {
+      return { lat: state.userPos.lat, lng: state.userPos.lng, label: state.userPos.demo ? 'от демонстрационной точки' : 'от вашего местоположения', kind: 'me' };
+    }
+    return null;
+  }
+
+  function walkPlan() {
+    var dest = walkDest();
+    if (!dest) return null;
+    var origin = walkOrigin();
+    var meters = origin ? C.distance(origin, STOPS[dest]) : 0;
+    return { dest: dest, origin: origin, meters: meters, seconds: C.walkSeconds(meters, state.prefs.pace) };
+  }
+
+  function renderRouteSelect() {
+    var sel = $('#route-select');
+    var dest = walkDest();
+    sel.innerHTML = '';
+    if (!dest) {
+      sel.appendChild(el('option', { value: 'auto', text: 'Сначала выберите остановку' }));
+      sel.disabled = true; return;
+    }
+    sel.disabled = false;
+    sel.appendChild(el('option', { value: 'auto', text: 'Любой маршрут — ближайший' }));
+    var values = ['auto'];
+    STOP_ROUTES[dest].forEach(function (x) {
+      C.stopParamsDir(x.route, x.index).forEach(function (p) {
+        var v = x.route.id + ':' + p.dir;
+        values.push(v);
+        sel.appendChild(el('option', { value: v, text: routeLabel(x.route) + ' → ' + dirTerminal(x.route, p.dir) }));
+      });
+    });
+    if (values.indexOf(state.prefs.route) < 0) {
+      // маршрут из прошлого выбора есть на остановке, но направление другое — берём любое
+      var rid = (state.prefs.route || '').split(':')[0];
+      var alt = values.filter(function (v) { return v.split(':')[0] === rid; })[0];
+      state.prefs.route = alt || 'auto';
+    }
+    sel.value = state.prefs.route;
+  }
+
+  function renderArrivals() {
+    var box = $('#arrivals');
+    var dest = walkDest();
+    box.innerHTML = '';
+    if (!dest) { box.appendChild(el('div', { class: 'empty', text: 'Отметьте остановку — здесь появятся ближайшие машины.' })); return; }
+    var list = arrivalsAt(dest, state.prefs.route, 4);
+    if (!list.length) {
+      box.appendChild(el('div', { class: 'empty', text: state.prefs.filter === 'all' ? 'В ближайшие 2,5 часа рейсов через эту остановку по графику нет.' : 'Нет рейсов вида «' + C.TYPES[state.prefs.filter].plural + '» в ближайшие 2,5 часа. Смените фильтр сверху.' }));
+      return;
+    }
+    if (state.pickedVehicle && !list.some(function (a) { return a.vehicle.id === state.pickedVehicle; })) {
+      var picked = arrivalsAt(dest, state.prefs.route).filter(function (a) { return a.vehicle.id === state.pickedVehicle; })[0];
+      if (picked) list[list.length - 1] = picked;
+    }
+    var walk = walkPlan();
+    list.forEach(function (a) {
+      var catchable = walk ? a.seconds - walk.seconds : 0;
+      var color = catchable >= C.TIGHT_MARGIN_SEC ? 'var(--ok)' : (catchable >= 0 ? 'var(--tight)' : 'var(--late)');
+      var b = el('button', {
+        type: 'button', class: 'arrival' + (state.pickedVehicle === a.vehicle.id ? ' is-picked' : ''),
+        onclick: function () {
+          state.pickedVehicle = state.pickedVehicle === a.vehicle.id ? null : a.vehicle.id;
+          state.prefs.route = a.route.id + ':' + a.dir; savePrefs(); renderRouteSelect();
+          setHighlight(a.route.id, false); renderArrivals();
+        }
+      }, [
+        bullet(a.route),
+        el('span', { class: 'where', html: '→ ' + esc(dirTerminal(a.route, a.dir)) + '<small>' + esc(arrivalNote(a)) + (a.departed ? '' : ' · ещё не вышел') + '</small>' }),
+        el('span', { class: 'eta', html: esc(C.formatShortEta(a.seconds)) + '<small style="color:' + color + '">' + (walk && walk.origin ? (catchable >= 0 ? 'успеваете' : 'не успеть') : '') + '</small>' })
+      ]);
+      box.appendChild(b);
+    });
+  }
+
+  function renderWalk() {
+    var box = $('#walk-info');
+    var w = walkPlan();
+    layers.walk.clearLayers();
+    if (!w) { box.innerHTML = 'Выберите остановку — посчитаем время пешком.'; return; }
+    if (!w.origin) {
+      box.innerHTML = state.prefs.target
+        ? 'Отметьте текущую остановку или нажмите «Где я сейчас», чтобы посчитать путь до цели.'
+        : 'Вы на остановке «<b>' + esc(STOPS[w.dest].name) + '</b>» — идти не нужно. Нажмите «Где я сейчас», если вы ещё в пути, или выберите целевую остановку.';
+      return;
+    }
+    var paces = ['calm', 'normal', 'run'].map(function (p) { return C.PACES[p].label + ' — ' + C.formatDuration(C.walkSeconds(w.meters, p)); }).join(' · ');
+    box.innerHTML = 'Пешком ' + esc(w.origin.label) + ' до «' + esc(STOPS[w.dest].name) + '»: <b>' + C.formatDistance(w.meters) + ' · ≈ ' + C.formatDuration(w.seconds) + '</b>'
+      + '<br><span class="muted">' + paces + '</span><br><span class="muted" style="font-size:12px">По расстоянию на карте ×1,25 на изгибы улиц, без учёта переходов.</span>';
+    var color = state.lastCheck ? { ok: '#2b8a3e', tight: '#e67700', late: '#d6336c' }[state.lastCheck.code] || '#0e2f44' : '#0e2f44';
+    L.polyline([[w.origin.lat, w.origin.lng], stopLatLng(w.dest)], { pane: 'walkPane', color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(layers.walk);
+    L.polyline([[w.origin.lat, w.origin.lng], stopLatLng(w.dest)], { pane: 'walkPane', color: color, weight: 4, dashArray: '2 9', lineCap: 'round', opacity: 1, interactive: false }).addTo(layers.walk);
+  }
+
+  function updateTrip() { renderWalk(); renderArrivals(); }
+
+  function hideResult() { var r = $('#result'); r.hidden = true; r.innerHTML = ''; state.lastCheck = null; }
+
+  /** Главная кнопка «Я успею?» */
+  function checkCatch() {
+    var dest = walkDest();
+    if (!dest) {
+      toast('Сначала отметьте остановку: нажмите её на карте → «Я здесь», или нажмите «Где я сейчас».', 'warn');
+      openSheet('half'); $('#current-stop').focus();
+      return;
+    }
+    var walk = walkPlan();
+    var all = arrivalsAt(dest, state.prefs.route);
+    if (!all.length) { toast('В ближайшие 2,5 часа рейсов к этой остановке по графику нет. Смените маршрут, фильтр или остановку.', 'warn'); return; }
+    var chosen = state.pickedVehicle && all.filter(function (a) { return a.vehicle.id === state.pickedVehicle; })[0];
+    // не выбрана конкретная машина — сравниваем с ближайшей по выбранному маршруту;
+    // если на неё не успеть, подсказки предложат следующую
+    if (!chosen) chosen = all[0];
+    var v = C.verdict(chosen.seconds, walk.seconds);
+    state.lastCheck = { code: v.code, at: now(), vehicleId: chosen.vehicle.id, dest: dest };
+    state.pickedVehicle = chosen.vehicle.id;
+
+    var hints = buildHints(v, chosen, walk, all);
+    renderResult(v, chosen, walk, hints);
+
+    // подсветка на карте
+    setHighlight(chosen.route.id, false);
+    renderWalk(); renderArrivals();
+    flashStop(dest);
+    var pts = [stopLatLng(dest)];
+    if (walk.origin) pts.push([walk.origin.lat, walk.origin.lng]);
+    if (chosen.departed) { var vp = C.locate(chosen.route, chosen.vehicle.s); pts.push([vp.lat, vp.lng]); }
+    map.flyToBounds(L.latLngBounds(pts), fitOptions(16));
+  }
+
+  function buildHints(v, chosen, walk, all) {
+    var hints = [];
+    var r = chosen.route;
+    var sameLine = all.filter(function (a) { return a.route.id === r.id && a.dir === chosen.dir && a.vehicle.id !== chosen.vehicle.id && a.seconds > chosen.seconds; });
+    var next = sameLine[0];
+    if (v.code === 'ok') {
+      var calm = C.walkSeconds(walk.meters, 'calm');
+      if (state.prefs.pace !== 'calm' && walk.origin && chosen.seconds - calm >= C.TIGHT_MARGIN_SEC) hints.push({ text: 'Можно идти спокойным шагом — запас всё равно будет ' + C.formatDuration(chosen.seconds - calm) + '.' });
+      else hints.push({ text: walk.origin ? 'Запас ' + C.formatDuration(v.margin) + '. Выходите без спешки.' : 'Вы уже на остановке — транспорт подойдёт через ' + C.formatDuration(chosen.seconds) + '.' });
+      return hints;
+    }
+    if (v.code === 'tight') {
+      hints.push({ text: 'Запас меньше полутора минут — выходите прямо сейчас.' });
+      if (state.prefs.pace !== 'run') {
+        var runM = chosen.seconds - C.walkSeconds(walk.meters, 'run');
+        hints.push({ text: 'В темпе «Бежащий» запас вырастет до ' + C.formatDuration(runM) + '.', action: { label: 'Бегу!', fn: function () { setPace('run'); checkCatch(); } } });
+      }
+      if (next) hints.push({ text: 'Подстраховка: следующий № ' + r.ref + ' — через ' + C.formatDuration(next.seconds) + '.' });
+      return hints;
+    }
+    // не успевает
+    if (state.prefs.pace !== 'run') {
+      var runSec = C.walkSeconds(walk.meters, 'run');
+      if (runSec <= chosen.seconds) hints.push({ text: 'Перейдите на темп «Бежащий»: дойдёте за ' + C.formatDuration(runSec) + ' и успеете.', action: { label: 'Бегу!', fn: function () { setPace('run'); checkCatch(); } } });
+    }
+    var alt = alternativeStop(chosen, walk);
+    if (alt) hints.push({
+      text: (alt.meters < 40
+        ? 'Оставайтесь на остановке «' + STOPS[alt.id].name + '»: этот № ' + r.ref + ' будет там через ' + C.formatDuration(alt.eta) + '.'
+        : 'Идите на остановку «' + STOPS[alt.id].name + '» (' + C.formatDistance(alt.meters) + '): этот № ' + r.ref + ' будет там через ' + C.formatDuration(alt.eta) + ', вы дойдёте ' + (alt.walk < 45 ? 'меньше чем за минуту' : 'за ' + C.formatDuration(alt.walk)) + '.'),
+      action: { label: 'Сделать целевой', fn: function () { setTarget(alt.id, false); state.pickedVehicle = chosen.vehicle.id; checkCatch(); } }
+    });
+    if (next) {
+      var nv = C.verdict(next.seconds, walk.seconds);
+      hints.push({
+        text: 'Или дождитесь следующего № ' + r.ref + ' → ' + dirTerminal(r, next.dir) + ': через ' + C.formatDuration(next.seconds) + (nv.code !== 'late' ? ' — на него вы успеете.' : '.'),
+        action: { label: 'Ждать следующий', fn: function () { state.pickedVehicle = next.vehicle.id; checkCatch(); } }
+      });
+    }
+    var other = all.filter(function (a) { return a.route.id !== r.id && a.seconds - walk.seconds >= 0; })[0];
+    if (other && state.prefs.route !== 'auto') hints.push({ text: 'Через эту остановку идёт и ' + routeLabel(other.route) + ' → ' + dirTerminal(other.route, other.dir) + ': через ' + C.formatDuration(other.seconds) + ', успеваете.' });
+    if (!hints.length) hints.push({ text: 'Выберите другую остановку поближе или другой маршрут.' });
+    return hints;
+  }
+
+  /** Остановка дальше по ходу этой машины, куда пешком успеть можно. */
+  function alternativeStop(chosen, walk) {
+    var r = chosen.route, from = walk.origin || STOPS[walk.dest];
+    var t = now(), best = null;
+    var destIdx = indexOnRoute(r, walk.dest);
+    r.stops.forEach(function (s, i) {
+      if (s.id === walk.dest) return;
+      // только остановки дальше по ходу этой машины в текущем рейсе
+      if (chosen.dir === 'f' && i <= destIdx) return;
+      if (chosen.dir === 'b' && i >= destIdx) return;
+      if (chosen.dir === 'l') { var ahead = (i - destIdx + r.stops.length) % r.stops.length; if (ahead === 0 || ahead > 4) return; }
+      var meters = C.distance(from, STOPS[s.id]);
+      if (meters > 1600) return;
+      var eta = C.etaToStop(r, chosen.vehicle, i, t, chosen.dir);
+      if (!eta || eta.seconds <= chosen.seconds) return;
+      var wsec = C.walkSeconds(meters, state.prefs.pace);
+      var margin = eta.seconds - wsec;
+      if (margin < 30) return;
+      if (!best || wsec < best.walk) best = { id: s.id, meters: meters, eta: eta.seconds, walk: wsec, margin: margin };
+    });
+    return best;
+  }
+
+  function renderResult(v, chosen, walk, hints) {
+    var box = $('#result');
+    box.className = 'result ' + v.code;
+    box.hidden = false;
+    box.innerHTML = '';
+    var r = chosen.route;
+    var delay = chosen.delay || 0;
+    var lead = routeLabel(r) + ' → ' + dirTerminal(r, chosen.dir) + ' на остановке «' + STOPS[walk.dest].name + '»';
+    box.appendChild(el('h3', { text: v.title }));
+    box.appendChild(el('p', { text: lead }));
+    box.appendChild(el('div', { class: 'compare' }, [
+      el('div', { html: 'Транспорт прибудет через<b>' + esc(C.formatDuration(chosen.seconds)) + '</b>' + esc('по графику ' + clockText(new Date(chosen.plannedAt))) + (delay >= 60 ? ', с учётом пробок +' + esc(C.formatDuration(delay)) : ', пробки не задерживают') + (chosen.departed ? '' : '. Рейс ещё не вышел') }),
+      el('div', { html: 'Вы дойдёте за<b>' + esc(walk.origin ? C.formatDuration(walk.seconds) : '0 мин') + '</b>' + esc(walk.origin ? C.formatDistance(walk.meters) + ', ' + C.PACES[state.prefs.pace].label.toLowerCase() + ' темп' : 'вы на остановке') })
+    ]));
+    var ul = el('ul');
+    hints.forEach(function (h) { ul.appendChild(el('li', { text: h.text })); });
+    box.appendChild(ul);
+    var acts = hints.filter(function (h) { return h.action; });
+    if (acts.length) {
+      var row = el('div', { class: 'result-actions' });
+      acts.forEach(function (h) { row.appendChild(el('button', { type: 'button', text: h.action.label, onclick: h.action.fn })); });
+      box.appendChild(row);
+    }
+    box.appendChild(el('p', { class: 'fine', text: 'Рассчитано в ' + clockText(now()) + ': опубликованный график + автоматический расчёт пробок. Не GPS, не гарантия отправления.' }));
+    openSheet('half');
+    // прокручиваем только саму панель (scrollIntoView сдвинул бы и шторку с overflow: hidden)
+    setTimeout(function () {
+      var pane = box.closest('.pane');
+      if (pane) pane.scrollTo({ top: Math.max(0, box.offsetTop - pane.offsetTop - 12), behavior: 'smooth' });
+    }, 60);
+  }
+
+  function setPace(p) {
+    state.prefs.pace = p; savePrefs();
+    $all('.segmented [data-pace]').forEach(function (b) {
+      var on = b.getAttribute('data-pace') === p;
+      b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on));
+    });
+    updateTrip();
+  }
+
+  // =====================================================================
+  //  ПАНЕЛЬ, ФИЛЬТРЫ, СПИСОК МАРШРУТОВ, ПРОФИЛЬ
+  // =====================================================================
+  function setFilter(f) {
+    state.prefs.filter = f; savePrefs();
+    $all('.chip[data-filter]').forEach(function (c) {
+      var on = c.getAttribute('data-filter') === f;
+      c.classList.toggle('is-active', on); c.setAttribute('aria-pressed', String(on));
+    });
+    if (state.highlight && !typeVisible(ROUTE_BY_ID[state.highlight].type)) setHighlight(null);
+    styleRoutes(); refreshStops(); styleVehicles(); renderRouteList(); updateTrip();
+  }
+
+  var DAY_NAMES = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  function daysText(days) {
+    var k = days.slice().sort().join(',');
+    if (k === '0,1,2,3,4,5,6') return 'ежедневно';
+    if (k === '1,2,3,4,5') return 'по будням';
+    if (k === '1,2,3,4,5,6') return 'кроме воскресенья';
+    if (k === '0,6') return 'по выходным';
+    return days.map(function (d) { return DAY_NAMES[d]; }).join(', ');
+  }
+
+  /** Краткая строка о расписании для списка маршрутов. */
+  function scheduleLine(r, t, n) {
+    var si = C.scheduleInfo(r, t);
+    if (!si.has) return '';
+    if (!si.runsToday) return 'сегодня не ходит (' + si.days.map(daysText).join(' / ') + ')';
+    if (!si.next.length && !n) return 'рейсы на сегодня закончились · последний ' + si.last;
+    var iv = si.interval ? (si.interval.min === si.interval.max ? si.interval.min : si.interval.min + '–' + si.interval.max) + ' мин' : null;
+    return n + ' ' + plural(n, 'машина', 'машины', 'машин') + ' на линии' + (iv ? ' · интервал ' + iv : '') + ' · ' + si.first + '–' + si.last;
+  }
+
+  /** Подробное расписание маршрута: интервал, ближайшие отправления, источник. */
+  function scheduleBlock(r) {
+    var t = now(), si = C.scheduleInfo(r, t), sc = SCHED.routes[r.id] || {};
+    var box = el('div', { class: 'sched' });
+    if (!si.has) return box;
+    var from = r.mode === 'oneway' || r.mode === 'round' || r.mode === 'loop' ? r.terminalA : '';
+    var rows = el('div', { class: 'kv' });
+    function row(k, v) { rows.appendChild(el('span', { text: k })); rows.appendChild(el('b', { text: v })); }
+    row('Дни', si.days.map(daysText).join(' / '));
+    if (si.runsToday) {
+      row('Первый — последний', si.first + ' — ' + si.last + ' (' + si.count + ' ' + plural(si.count, 'рейс', 'рейса', 'рейсов') + ')');
+      if (si.interval) row('Интервал сейчас', (si.interval.min === si.interval.max ? si.interval.min : si.interval.min + '–' + si.interval.max) + ' мин');
+      row('Ближайшие от «' + from + '»', si.next.length ? si.next.join(', ') : 'сегодня рейсов больше нет');
+      if (r.mode === 'oneway') {
+        var back = C.departuresList(r, t, 'b').filter(function (x) { return x.dep >= t.getTime() - 30000; }).slice(0, 4).map(function (x) { return C.fmtHM(x.depMin); });
+        row('Ближайшие от «' + r.terminalB + '»', back.length ? back.join(', ') : 'сегодня рейсов больше нет');
+      }
+    } else {
+      row('Сегодня', 'не ходит');
+    }
+    row('Время в пути по графику', C.formatDuration(r.length / (r.schedAvgKmh / 3.6)) + (r.loop ? ' (круг)' : ' (в одну сторону)'));
+    box.appendChild(rows);
+    var src = SCHED.sources[sc.source] || {};
+    var conf = si.confidence === 'exact' ? 'Полная таблица отправлений.' : 'Опубликованы первый/последний рейс и интервалы — рейсы расставлены по ним.';
+    var p = el('p', { class: 'fine' });
+    p.appendChild(document.createTextNode(conf + (si.note ? ' ' + si.note : '') + (si.expired ? ' График действовал до ' + si.validUntil.split('-').reverse().join('.') + ' — сверяйтесь с актуальным.' : '') + ' Источник: '));
+    p.appendChild(el('a', { href: src.url || '#', target: '_blank', rel: 'noopener', text: src.title || 'bendery.gospmr.org' }));
+    p.appendChild(document.createTextNode('. Трасса: ' + r.basis + '.'));
+    box.appendChild(p);
+    return box;
+  }
+
+  function routeMatches(r, q) {
+    if (!q) return true;
+    q = q.toLowerCase().replace(/ё/g, 'е').replace(/№/g, '').trim();
+    var hay = [r.ref, C.TYPES[r.type].label, r.name].concat(routeAliases(r)).concat(r.stops.map(function (s) { return s.name; })).join(' ').toLowerCase().replace(/ё/g, 'е');
+    var refs = [r.ref.toLowerCase()].concat(routeAliases(r).map(function (a) { return a.toLowerCase(); }));
+    if (/^[0-9]+[аa]?$|^[аa][0-9]+$/.test(q)) return refs.indexOf(q.replace('a', 'а')) >= 0;
+    return hay.indexOf(q) >= 0;
+  }
+
+  function renderRouteList() {
+    var box = $('#route-list');
+    if (!box) return;
+    box.innerHTML = '';
+    var t = now();
+    var q = ($('#route-search') && $('#route-search').value) || '';
+    var shown = 0;
+    ['trolleybus', 'minibus', 'bus'].forEach(function (type) {
+      if (!typeVisible(type)) return;
+      var list = ROUTES.filter(function (r) { return r.type === type && routeMatches(r, q); });
+      if (!list.length) return;
+      box.appendChild(el('div', { class: 'route-group', text: type === 'bus' ? 'Льготные автобусные рейсы' : C.TYPES[type].plural }));
+      list.forEach(function (r) {
+        shown++;
+        var n = state.vehicles.filter(function (v) { return v.routeId === r.id; }).length;
+        var sum = 0, k = 0;
+        for (var d = 0; d < r.length; d += 400) { var p = C.locate(r, d); sum += C.congestionAt(p.lat, p.lng, t); k++; }
+        var lvl = C.congestionLevel(sum / Math.max(1, k));
+        var active = state.highlight === r.id;
+        box.appendChild(el('button', {
+          type: 'button', class: 'route-item' + (active ? ' is-active' : ''), 'data-route': r.id,
+          onclick: function () { setHighlight(state.highlight === r.id ? null : r.id, state.highlight !== r.id); }
+        }, [
+          bullet(r),
+          el('span', {}, [
+            el('div', { class: 'rname', text: r.name }),
+            el('div', { class: 'rmeta', text: scheduleLine(r, t, n) + ' · ' + C.formatDistance(r.length) + (r.loop ? ' (кольцо)' : '') })
+          ]),
+          el('span', { class: 'rload', style: 'color:' + lvl.color, text: lvl.label })
+        ]));
+        if (active) box.appendChild(scheduleBlock(r));
+      });
+    });
+    if (!shown) box.appendChild(el('div', { class: 'empty', text: q ? 'Маршрут «' + q + '» не найден. Действующие: троллейбусы 1, 1А, 2, 3, 4, 5, 5А, 19А; маршрутки 1, 3, 4, 5, 6, 6А, 7, 9, 9А, 10, 12, 13, 17, 20, 24.' : 'Нет маршрутов выбранного вида.' }));
+  }
+
+  function plural(n, one, few, many) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+
+  function openSheet(s) {
+    if (window.innerWidth >= 900) return;
+    state.sheet = s;
+    $('#panel').setAttribute('data-state', s);
+    $('#app').setAttribute('data-sheet', s);
+  }
+
+  function initPanel() {
+    $all('.ptab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        var tab = t.getAttribute('data-tab');
+        $all('.ptab').forEach(function (x) { var on = x === t; x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
+        $all('.pane').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-pane') === tab); });
+        if (state.sheet === 'collapsed') openSheet('half');
+        if (tab === 'routes') renderRouteList();
+      });
+    });
+    $('#panel-handle').addEventListener('click', function () {
+      openSheet(state.sheet === 'collapsed' ? 'half' : (state.sheet === 'half' ? 'full' : 'collapsed'));
+    });
+    // свайп шторки
+    var startY = null, startState = null;
+    $('#panel-handle').addEventListener('touchstart', function (e) { startY = e.touches[0].clientY; startState = state.sheet; }, { passive: true });
+    $('#panel-handle').addEventListener('touchend', function (e) {
+      if (startY === null) return;
+      var dy = e.changedTouches[0].clientY - startY; startY = null;
+      if (Math.abs(dy) < 24) return;
+      var order = ['collapsed', 'half', 'full'], i = order.indexOf(startState);
+      openSheet(order[Math.max(0, Math.min(2, i + (dy < 0 ? 1 : -1)))]);
+      e.preventDefault();
+    });
+    $('#panel').addEventListener('transitionend', function () { if (map) map.invalidateSize(); });
+
+    $all('.chip[data-filter]').forEach(function (c) { c.addEventListener('click', function () { setFilter(c.getAttribute('data-filter')); }); });
+    $all('.segmented [data-pace]').forEach(function (b) { b.addEventListener('click', function () { setPace(b.getAttribute('data-pace')); if (state.lastCheck) checkCatch(); }); });
+    $('#current-stop').addEventListener('change', function () { setCurrent(this.value, true); });
+    $('#target-stop').addEventListener('change', function () { setTarget(this.value, true); });
+    $('#clear-target').addEventListener('click', function () { setTarget(null); });
+    $('#route-select').addEventListener('change', function () {
+      state.prefs.route = this.value; state.pickedVehicle = null; savePrefs();
+      var rid = this.value.split(':')[0];
+      setHighlight(this.value === 'auto' ? null : rid, false);
+      hideResult(); updateTrip();
+    });
+    $('#check-btn').addEventListener('click', checkCatch);
+    $('#route-search').addEventListener('input', renderRouteList);
+    $('#locate-btn').addEventListener('click', locateMe);
+
+    // профиль
+    var menu = $('#profile-menu'), pbtn = $('#profile-btn');
+    function closeMenu() { menu.hidden = true; pbtn.setAttribute('aria-expanded', 'false'); }
+    pbtn.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; pbtn.setAttribute('aria-expanded', String(!menu.hidden)); });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); $('#install-dialog').hidden = true; } });
+    $('#menu-logout').addEventListener('click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); });
+    $('#menu-switch').addEventListener('click', function () { closeMenu(); Auth.logout(); state.user = null; showAuth(); setAuthMode('login'); toast('Выберите аккаунт или войдите в другой.'); });
+    $('#menu-help').addEventListener('click', function () { closeMenu(); openSheet('full'); $('.ptab[data-tab="help"]').click(); });
+    $('#menu-install').addEventListener('click', function () { closeMenu(); openInstall(); });
+    $('#install-close').addEventListener('click', function () { $('#install-dialog').hidden = true; });
+    $('#install-dialog').addEventListener('click', function (e) { if (e.target === this) this.hidden = true; });
+    $('#install-now').addEventListener('click', function () {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      deferredInstall.userChoice.then(function (c) {
+        if (c.outcome === 'accepted') toast('Ярлык «Бендеры Транспорт» установлен.');
+        deferredInstall = null; $('#install-dialog').hidden = true;
+      });
+    });
+    window.addEventListener('resize', function () { if (window.innerWidth >= 900) { $('#panel').setAttribute('data-state', 'half'); $('#app').removeAttribute('data-sheet'); } });
+  }
+
+  // ---------- установка ярлыка (PWA) ----------
+  var deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
+  window.addEventListener('appinstalled', function () { toast('Ярлык установлен — открывайте приложение с рабочего стола.'); });
+  function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+  function openInstall() {
+    var d = $('#install-dialog');
+    $('#install-now').hidden = !deferredInstall;
+    $('#install-lead').textContent = isStandalone()
+      ? 'Приложение уже открыто как ярлык. Его можно добавить и на другие устройства:'
+      : 'Добавьте приложение на рабочий стол или главный экран — оно будет открываться отдельным окном, как обычное приложение.';
+    d.hidden = false;
+  }
+
+  // =====================================================================
+  //  ЦИКЛЫ: анимация и обновление данных
+  // =====================================================================
+  var rafId = null, tickId = null, trafficId = null, lastFrame = 0, openPopup = null;
+
+  function frame(ts) {
+    var dtMs = lastFrame ? ts - lastFrame : 16;
+    lastFrame = ts;
+    var t = now();
+    state.vehicles.forEach(function (v) { C.updateVehicle(ROUTE_BY_ID[v.routeId], v, t); });
+    renderVehicleMarkers();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function tick() {
+    var t = now();
+    $('#city-time').textContent = clockText(t);
+    syncFleet();
+    renderArrivals();
+    if (openPopup) {
+      var node = openPopup.marker.getPopup() && openPopup.marker.getPopup().getElement();
+      if (node) {
+        if (openPopup.kind === 'vehicle') {
+          var v = state.vehicles.filter(function (x) { return x.id === openPopup.id; })[0];
+          if (v) fillVehiclePopup(node, v);
+        } else {
+          var table = node.querySelector('[data-k="arrivals"]');
+          if (table) fillStopArrivals(table, openPopup.id);
+        }
+      }
+    }
+  }
+
+  function updateTraffic() {
+    var tr = C.cityTraffic(now());
+    $('#traffic-dot').style.background = tr.color;
+    $('#traffic-score').innerHTML = '<span class="tl">Пробки </span>' + tr.score + '/10 · ' + esc(tr.label);
+    $('#traffic-label').textContent = tr.period + (timeOverridden ? ' · время задано' : '') + ' · рассчитано автоматически';
+    $('#traffic-chip').title = 'Пробки: ' + tr.label + ' (' + tr.score + '/10), ' + tr.period + '. Приложение рассчитывает загрузку само: время суток и день недели, плотность рейсов по графикам, участки дорог, центр, рынок, мост на Парканы.';
+    drawTraffic();
+    if ($('.pane[data-pane="routes"]').classList.contains('is-active')) renderRouteList();
+  }
+
+  function stopLoops() {
+    if (rafId) cancelAnimationFrame(rafId);
+    clearInterval(tickId); clearInterval(trafficId);
+    rafId = tickId = trafficId = null; lastFrame = 0;
+  }
+
+  function startApp() {
+    initMap();
+    fillStopSelect($('#current-stop'), 'Не выбрана — нажмите остановку на карте', state.prefs.current);
+    fillStopSelect($('#target-stop'), 'Не нужна — сажусь на текущей', state.prefs.target);
+    resetFleet();
+    setFilter(state.prefs.filter);
+    setPace(state.prefs.pace);
+    renderRouteSelect();
+    refreshStops();
+    state.lastCheck = null; state.pickedVehicle = null; state.highlight = null;
+    styleRoutes(); hideResult(); updateTrip(); updateTraffic(); tick();
+    stopLoops();
+    rafId = requestAnimationFrame(frame);
+    tickId = setInterval(tick, 1000);
+    trafficId = setInterval(updateTraffic, 15000);
+    openSheet(window.innerWidth < 900 ? 'half' : 'half');
+    setTimeout(function () {
+      map.invalidateSize();
+      // центр города (Лазо — Суворова — рынок) в видимой части, не под панелью
+      map.fitBounds([[46.808, 29.462], [46.846, 29.492]], Object.assign(fitOptions(15), { animate: false }));
+    }, 80);
+    $('#build-info').textContent = 'Данные маршрутов собраны ' + DATA.generated + '. Маршрутов на карте: ' + ROUTES.length + ' (8 троллейбусных, 15 маршрутных такси, 2 льготных автобусных), остановок: ' + STOP_IDS.length + '. Версия приложения ' + APP_VERSION + '.';
+  }
+
+  var APP_VERSION = '1.1.0';
+
+  // ---------- запуск ----------
+  initAuth();
+  initPanel();
+  var session = Auth.current();
+  if (session) enterApp(session, false); else showAuth();
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Service worker не зарегистрирован:', e); });
+    });
+  }
+
+  // Доступ для автотестов и отладки из консоли
+  window.BTL = {
+    state: state, routes: ROUTES, stops: STOPS, now: now,
+    setCurrent: setCurrent, setTarget: setTarget, setPace: setPace, setFilter: setFilter, check: checkCatch,
+    arrivalsAt: arrivalsAt, routePopup: routePopup, schedules: SCHED, walkPlan: walkPlan, locateMe: locateMe, map: function () { return map; }
+  };
+})();

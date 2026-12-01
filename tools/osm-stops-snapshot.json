@@ -1,0 +1,2425 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-01T18:17:01Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 457637214,
+  "lat": 46.8444168,
+  "lon": 29.4659018,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица Зои Космодемьянской",
+    "name:de": "uliza Soi Kosmodemjanskoi",
+    "name:en": "Zoi Kosmodemyanskoy Street",
+    "name:md": "Страда Зоя Космодемьянская",
+    "name:ro": "Strada Zoia Cosmodemianscaia",
+    "name:ru": "улица Зои Космодемьянской",
+    "name:uk": "вулиця Зої Космодем'янської"
+  }
+},
+{
+  "type": "node",
+  "id": 1017948915,
+  "lat": 46.8040188,
+  "lon": 29.4852218,
+  "tags": {
+    "bench": "yes",
+    "bus": "yes",
+    "covered": "yes",
+    "highway": "bus_stop",
+    "name": "Завод «Прибор»",
+    "name:md": "Фабрика «Прибор»",
+    "name:ro": "Fabrica „Pribor“",
+    "name:ru": "Завод «Прибор»",
+    "public_transport": "platform",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1062096564,
+  "lat": 46.8445777,
+  "lon": 29.4658878,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица Зои Космодемьянской",
+    "name:de": "uliza Soi Kosmodemjanskoi",
+    "name:en": "Zoi Kosmodemyanskoy Street",
+    "name:md": "Страда Зоя Космодемьянская",
+    "name:ro": "Strada Zoia Cosmodemianscaia",
+    "name:ru": "улица Зои Космодемьянской",
+    "name:uk": "вулиця Зої Космодем'янської"
+  }
+},
+{
+  "type": "node",
+  "id": 1096018139,
+  "lat": 46.8243115,
+  "lon": 29.4828825,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "lit": "yes",
+    "name": "Центральный рынок",
+    "name:md": "Пяца чентралэ",
+    "name:ro": "Piața centrală",
+    "name:ru": "Центральный рынок",
+    "name:uk": "Центральний ринок",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1096430818,
+  "lat": 46.8235992,
+  "lon": 29.4848881,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица Лазо",
+    "name:de": "uliza Laso",
+    "name:en": "Lazo Street",
+    "name:md": "Страда Лазо",
+    "name:ro": "Strada Lazo",
+    "name:ru": "улица Лазо",
+    "name:uk": "вулиця Лазо",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1096443285,
+  "lat": 46.8530586,
+  "lon": 29.4584111,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Аптека",
+    "name:ro": "Solnecinîi",
+    "name:ru": "Микрорайон «Солнечный»",
+    "name:uk": "Мікрорайон «Сонячний»",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 1464148720,
+  "lat": 46.8310283,
+  "lon": 29.4650046,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Магазин \"Торнадо\"",
+    "name:de": "Tornado",
+    "name:en": "Tornado",
+    "name:ro": "Tornado",
+    "name:ru": "Торнадо",
+    "note": "Трол.#4,марш.#12, #18"
+  }
+},
+{
+  "type": "node",
+  "id": 1464998729,
+  "lat": 46.8348028,
+  "lon": 29.5089860,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Парканы-1",
+    "name:bg": "Паркани-1",
+    "name:de": "Parkany-1",
+    "name:en": "Parkany-1",
+    "name:md": "Паркань-1",
+    "name:ro": "Parcani-1",
+    "name:ru": "Парканы-1",
+    "name:uk": "Паркани-1",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1464998730,
+  "lat": 46.8347126,
+  "lon": 29.5095813,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Парканы-1",
+    "name:bg": "Паркани-1",
+    "name:de": "Parkany-1",
+    "name:en": "Parkany-1",
+    "name:md": "Паркань-1",
+    "name:ro": "Parcani-1",
+    "name:ru": "Парканы-1",
+    "name:uk": "Паркани-1"
+  }
+},
+{
+  "type": "node",
+  "id": 1464998740,
+  "lat": 46.8286849,
+  "lon": 29.4864823,
+  "tags": {
+    "bench": "yes",
+    "highway": "bus_stop",
+    "name": "Автовокзал",
+    "name:md": "Аутогара",
+    "name:ro": "Autogara",
+    "name:ru": "Автовокзал",
+    "name:uk": "Автовокзал",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1496142378,
+  "lat": 46.8444917,
+  "lon": 29.4809568,
+  "tags": {
+    "bench": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Школа №7",
+    "name:md": "Шкоала №7",
+    "name:ro": "Școala nr. 7",
+    "name:ru": "Школа №7",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1496147844,
+  "lat": 46.8245225,
+  "lon": 29.4822208,
+  "tags": {
+    "bench": "yes",
+    "bin": "no",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "yes",
+    "name": "Центральный рынок",
+    "name:md": "Пяца чентралэ",
+    "name:ro": "Piața centrală",
+    "name:ru": "Центральный рынок",
+    "name:uk": "Центральний ринок",
+    "note": "7, 25",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2102965064,
+  "lat": 46.8509351,
+  "lon": 29.4796288,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Автокомбинат",
+    "name:ru": "Автокомбинат",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2388427120,
+  "lat": 46.7807927,
+  "lon": 29.5187686,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Остановка Геоцинт",
+    "name:ro": "Zambilelor",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 3656614451,
+  "lat": 46.8377392,
+  "lon": 29.4190018,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4070558503,
+  "lat": 46.8617365,
+  "lon": 29.4773122,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Varnița",
+    "name:ru": "Варница",
+    "name:uk": "Варниця"
+  }
+},
+{
+  "type": "node",
+  "id": 4073158211,
+  "lat": 46.8516696,
+  "lon": 29.4592258,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "ТЦ «Охотный Ряд»",
+    "name:ru": "ТЦ «Охотный Ряд»",
+    "name:uk": "ТЦ «Охотний Ряд»",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4073901993,
+  "lat": 46.7891217,
+  "lon": 29.4865625,
+  "tags": {
+    "bench": "no",
+    "bin": "no",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "ЗАО «Бендерышёлк»",
+    "name:de": "Benderyscholk",
+    "name:en": "Benderysholk",
+    "name:ro": "Benderîșolc",
+    "name:ru": "ЗАО «Бендерышёлк»",
+    "name:uk": "ЗАТ «Бендеришовк»",
+    "shelter": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 4073909819,
+  "lat": 46.7855854,
+  "lon": 29.4884301,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Технологический техникум",
+    "name:md": "Техникумул технологик",
+    "name:ro": "Tehnicumul tehnologic",
+    "name:ru": "Технологический техникум",
+    "name:uk": "Технологічний технікум",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4073909820,
+  "lat": 46.7920743,
+  "lon": 29.4908402,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Молдавкабель",
+    "name:de": "Moldawkabel",
+    "name:en": "Moldavcable",
+    "name:ro": "Moldavcable",
+    "name:ru": "Завод \"Молдавкабель\"",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4073911605,
+  "lat": 46.7982569,
+  "lon": 29.4882847,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Мясокомбинат",
+    "name:md": "Комбинатул де карне",
+    "name:ro": "Combinatul de carne",
+    "name:ru": "Мясокомбинат",
+    "name:uk": "М'ясокомбінат",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4073911606,
+  "lat": 46.8146780,
+  "lon": 29.4796729,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Первомайская улица",
+    "name:md": "Страда 1 Май",
+    "name:ro": "Strada 1 Mai",
+    "name:ru": "Первомайская улица",
+    "name:uk": "Першотравнева вулиця",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4074018898,
+  "lat": 46.8159743,
+  "lon": 29.4593169,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Городская больница",
+    "name:md": "Спиталул муничипал",
+    "name:ro": "Spitalul municipal",
+    "name:ru": "Городская больница",
+    "name:uk": "Міська лікарня",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4074018909,
+  "lat": 46.8126961,
+  "lon": 29.4587468,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Роддом",
+    "name:md": "Матернитатя",
+    "name:ro": "Maternitatea",
+    "name:ru": "Роддом",
+    "name:uk": "Пологовий будинок",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4074018910,
+  "lat": 46.8221552,
+  "lon": 29.4613714,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Бендерытеплоэнерго",
+    "name:de": "Benderyteploenergo",
+    "name:en": "Benderyteploenergo",
+    "name:ru": "Бендерытеплоэнерго",
+    "name:uk": "Бендеритеплоенерго",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4074018912,
+  "lat": 46.8336644,
+  "lon": 29.4846950,
+  "tags": {
+    "bench": "no",
+    "bin": "no",
+    "highway": "bus_stop",
+    "name": "Памятник Русской Славы",
+    "name:ru": "Памятник Русской Славы",
+    "name:uk": "Пам'ятник Російської Слави",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 4074018913,
+  "lat": 46.8187954,
+  "lon": 29.4814573,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "yes",
+    "name": "10-й магазин",
+    "name:md": "Магазин №10",
+    "name:ro": "Magazin nr. 10",
+    "name:ru": "10-й магазин",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "no",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4086824732,
+  "lat": 46.8144572,
+  "lon": 29.4746636,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Центр развлечений «Дружба»",
+    "name:ro": "Drujba",
+    "name:ru": "Дружба",
+    "name:uk": "Дружба",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4086824733,
+  "lat": 46.8145006,
+  "lon": 29.4755814,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Центр развлечений «Дружба»",
+    "name:ro": "Drujba",
+    "name:ru": "Дружба",
+    "name:uk": "Дружба",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4086824735,
+  "lat": 46.8246041,
+  "lon": 29.4621193,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Политехникум",
+    "name:md": "Политехникумул",
+    "name:ro": "Politehnicumul",
+    "name:ru": "Политехникум",
+    "name:uk": "Політехнікум"
+  }
+},
+{
+  "type": "node",
+  "id": 4126827580,
+  "lat": 46.8042927,
+  "lon": 29.4646700,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица Победы",
+    "name:md": "Страда Бируинцей",
+    "name:ro": "Strada Biruinței",
+    "name:ru": "улица Победы",
+    "name:uk": "вулиця Перемоги"
+  }
+},
+{
+  "type": "node",
+  "id": 4126936775,
+  "lat": 46.8037957,
+  "lon": 29.4638593,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица Победы",
+    "name:md": "Страда Бируинцей",
+    "name:ro": "Strada Biruinței",
+    "name:ru": "улица Победы",
+    "name:uk": "вулиця Перемоги",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4126936776,
+  "lat": 46.8006770,
+  "lon": 29.4616031,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "мкр. Ленинский",
+    "name:md": "мкр. Ленинский",
+    "name:ro": "Leninskii",
+    "name:ru": "мкр. Ленинский",
+    "name:uk": "мкр. Ленінський"
+  }
+},
+{
+  "type": "node",
+  "id": 4128290191,
+  "lat": 46.9010089,
+  "lon": 29.4511259,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Завод ТИМ",
+    "name:uk": "Завод ТІМ"
+  }
+},
+{
+  "type": "node",
+  "id": 4128290204,
+  "lat": 46.8799154,
+  "lon": 29.4726373,
+  "tags": {
+    "bench": "yes",
+    "bin": "no",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "yes",
+    "name": "Школа №17",
+    "name:md": "Шкоала №17",
+    "name:ro": "Școala nr. 17",
+    "name:ru": "Школа №17",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4162783494,
+  "lat": 46.8299486,
+  "lon": 29.4612344,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица 50 лет ВЛКСМ",
+    "name:ru": "улица 50 лет ВЛКСМ",
+    "name:uk": "вулиця 50 років ВЛКСМ",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4162821297,
+  "lat": 46.8286318,
+  "lon": 29.4560291,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Борисовский рынок",
+    "name:md": "Пяца Борисовка",
+    "name:ro": "Piața Borisovca",
+    "name:ru": "Борисовский рынок",
+    "name:uk": "Борисівський ринок",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4162821298,
+  "lat": 46.8292461,
+  "lon": 29.4580278,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Маршрутка #5, #9,#9А"
+  }
+},
+{
+  "type": "node",
+  "id": 4162841890,
+  "lat": 46.8310593,
+  "lon": 29.4644263,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Магазин \"Торнадо\"",
+    "name:de": "Tornado",
+    "name:en": "Tornado",
+    "name:ro": "Tornado",
+    "name:ru": "Торнадо",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4162844591,
+  "lat": 46.8273797,
+  "lon": 29.4631852,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Бендерский Машиностроительный Завод",
+    "name:ro": "BMZ",
+    "name:ru": "БМЗ",
+    "name:uk": "БМЗ",
+    "note": "Трол.#4, марш.#12, #18"
+  }
+},
+{
+  "type": "node",
+  "id": 4162845389,
+  "lat": 46.8289938,
+  "lon": 29.4641351,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "БОЭРЗ",
+    "name:ro": "BOERZ",
+    "name:ru": "БОЭРЗ",
+    "name:uk": "БДЕРЗ"
+  }
+},
+{
+  "type": "node",
+  "id": 4208640210,
+  "lat": 46.8276061,
+  "lon": 29.4537411,
+  "tags": {
+    "bench": "yes",
+    "highway": "bus_stop",
+    "name:en": "Busroute 10",
+    "name:ru": "Маршрут 10",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4208640211,
+  "lat": 46.8274389,
+  "lon": 29.4540826,
+  "tags": {
+    "bench": "yes",
+    "covered": "no",
+    "highway": "bus_stop",
+    "name": "Маршрутка 5,23а,24",
+    "name:en": "Busroute 5,23а",
+    "name:ru": "Маршрутка5,23а,24",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4311625506,
+  "lat": 46.8034373,
+  "lon": 29.4858826,
+  "tags": {
+    "bench": "yes",
+    "bus": "yes",
+    "covered": "yes",
+    "highway": "bus_stop",
+    "name": "Завод «Прибор»",
+    "name:md": "Фабрика «Прибор»",
+    "name:ro": "Fabrica „Pribor“",
+    "name:ru": "Завод «Прибор»",
+    "public_transport": "platform",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4313422300,
+  "lat": 46.8038059,
+  "lon": 29.4727051,
+  "tags": {
+    "alt_name": "Школа №10",
+    "bench": "yes",
+    "covered": "yes",
+    "description": "Маршруты 10-й и 12-й",
+    "highway": "bus_stop",
+    "name": "10-я школа",
+    "name:ro": "Școala nr. 10",
+    "name:ru": "10-я школа",
+    "name:uk": "10-а школа",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4313434827,
+  "lat": 46.8070629,
+  "lon": 29.4687657,
+  "tags": {
+    "bench": "yes",
+    "covered": "yes",
+    "description": "Маршруты 10-й, 12-й",
+    "highway": "bus_stop",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4364109396,
+  "lat": 46.8046193,
+  "lon": 29.4855341,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "3,12,15"
+  }
+},
+{
+  "type": "node",
+  "id": 4364179889,
+  "lat": 46.8036969,
+  "lon": 29.4802394,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Молдплодовощ",
+    "name:ro": "Moldplodovoșci",
+    "name:ru": "Молдплодовощ",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4368419690,
+  "lat": 46.7932968,
+  "lon": 29.4900410,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Молдавкабель",
+    "name:de": "Moldawkabel",
+    "name:en": "Moldavcable",
+    "name:ro": "Moldavcable",
+    "name:ru": "Завод \"Молдавкабель\"",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4380082194,
+  "lat": 46.8438723,
+  "lon": 29.4806013,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Школа №7",
+    "name:md": "Шкоала №7",
+    "name:ro": "Școala nr. 7",
+    "name:ru": "Школа №7",
+    "share_taxi": "yes",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686341,
+  "lat": 46.8382668,
+  "lon": 29.4788822,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Автозаправка",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686342,
+  "lat": 46.8389574,
+  "lon": 29.4791655,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Автозаправка",
+    "name:ru": "АЗС №51",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686351,
+  "lat": 46.8414998,
+  "lon": 29.4732104,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Завод \"Днестр\"",
+    "name:de": "Bendery-2",
+    "name:en": "Bendery-2",
+    "name:md": "Бендер-2",
+    "name:ro": "Bender-2",
+    "name:ru": "Бендеры-2",
+    "name:uk": "Бендери-2",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686352,
+  "lat": 46.8420532,
+  "lon": 29.4731517,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Завод \"Днестр\"",
+    "name:de": "Bendery-2",
+    "name:en": "Bendery-2",
+    "name:md": "Бендер-2",
+    "name:ro": "Bender-2",
+    "name:ru": "Бендеры-2",
+    "name:uk": "Бендери-2",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686357,
+  "lat": 46.8444450,
+  "lon": 29.4684088,
+  "tags": {
+    "highway": "bus_stop",
+    "image": "https://photos.app.goo.gl/Bk5iuzGvmgVQjv796",
+    "name": "ТЦ \"Солнечный\"",
+    "name:de": "Sheriff-11",
+    "name:en": "Sheriff-11",
+    "name:ro": "Sheriff-11",
+    "name:ru": "Шериф-11",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686358,
+  "lat": 46.8440703,
+  "lon": 29.4685994,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "ТЦ \"Солнечный\"",
+    "name:de": "Sheriff-11",
+    "name:en": "Sheriff-11",
+    "name:ro": "Sheriff-11",
+    "name:ru": "Шериф-11",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391686359,
+  "lat": 46.8381259,
+  "lon": 29.4650257,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Улица Кишинёвская",
+    "name:ru": "Дом быта",
+    "name:uk": "Будинок побуту",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4391699758,
+  "lat": 46.8335677,
+  "lon": 29.4855717,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Памятник Русской Славы",
+    "name:ru": "Памятник Русской Славы",
+    "name:uk": "Пам'ятник Російської Слави",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4393902785,
+  "lat": 46.8123890,
+  "lon": 29.4584321,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Роддом",
+    "name:md": "Матернитатя",
+    "name:ro": "Maternitatea",
+    "name:ru": "Роддом",
+    "name:uk": "Пологовий будинок",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4397872763,
+  "lat": 46.8117311,
+  "lon": 29.4718615,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Некрасова",
+    "name:md": "Страда Некрасов",
+    "name:ro": "Strada Necrasov",
+    "name:ru": "улица Некрасова",
+    "name:uk": "вулиця Некрасова",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4397874063,
+  "lat": 46.8124646,
+  "lon": 29.4721195,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Некрасова",
+    "name:md": "Страда Некрасов",
+    "name:ro": "Strada Necrasov",
+    "name:ru": "улица Некрасова",
+    "name:uk": "вулиця Некрасова",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4397874064,
+  "lat": 46.8066942,
+  "lon": 29.4666767,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Магазин \"Южный\"",
+    "name:ru": "Южный",
+    "name:uk": "Південний",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4400844329,
+  "lat": 46.8447631,
+  "lon": 29.4574961,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Теремок",
+    "name:de": "Teremok",
+    "name:en": "Teremok",
+    "name:ro": "Teremoc",
+    "name:ru": "Ресторан \"Теремок\"",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4421679290,
+  "lat": 46.8168539,
+  "lon": 29.4591730,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Городская больница",
+    "name:md": "Спиталул муничипал",
+    "name:ro": "Spitalul municipal",
+    "name:ru": "Городская больница",
+    "name:uk": "Міська лікарня",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4466336178,
+  "lat": 46.8432290,
+  "lon": 29.5193475,
+  "tags": {
+    "addr:country": "MD",
+    "addr:street": "К.Маркса",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4466336242,
+  "lat": 46.8499407,
+  "lon": 29.5154052,
+  "tags": {
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4466336247,
+  "lat": 46.8541795,
+  "lon": 29.5142782,
+  "tags": {
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4478927869,
+  "lat": 46.8635537,
+  "lon": 29.5074188,
+  "tags": {
+    "highway": "bus_stop",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4486787593,
+  "lat": 46.7871184,
+  "lon": 29.4096596,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Гыска - Садовая улица",
+    "name:ru": "Гыска - Садовая улица",
+    "name:uk": "Гиска-Садова вулиця",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4494268092,
+  "lat": 46.7946062,
+  "lon": 29.4908105,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "name:ru": "Кицканы,Меренешты, Копанка.",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4500826021,
+  "lat": 46.8472583,
+  "lon": 29.4634943,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица 40 лет Победы",
+    "name:md": "Страда 40 де ань ай Бируинцей",
+    "name:ro": "Strada 40 de ani ai Biruinței",
+    "name:ru": "улица 40 лет Победы",
+    "name:uk": "вулиця 40 років Перемоги"
+  }
+},
+{
+  "type": "node",
+  "id": 4886201241,
+  "lat": 46.8395352,
+  "lon": 29.4640339,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4886201537,
+  "lat": 46.8372880,
+  "lon": 29.4662109,
+  "tags": {
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4886201648,
+  "lat": 46.8302224,
+  "lon": 29.4643662,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "БОЭРЗ",
+    "name:ru": "Ремзавод"
+  }
+},
+{
+  "type": "node",
+  "id": 4886201800,
+  "lat": 46.8342430,
+  "lon": 29.4660735,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Переулок Хмельницкого",
+    "name:md": "Страда Богдан Хмелницкий",
+    "name:ro": "Strada Bogdan Hmelnițki",
+    "name:ru": "улица Богдана Хмельницкого",
+    "name:uk": "вулиця Богдана Хмельницького",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4905410766,
+  "lat": 46.7808648,
+  "lon": 29.4273534,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Гыска - Поликлиника",
+    "name:md": "Гыска - Поликлиника",
+    "name:ro": "Gîsca - Policlinica",
+    "name:ru": "Гыска - Поликлиника",
+    "name:uk": "Гиска - Поліклініка",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4905411375,
+  "lat": 46.7836853,
+  "lon": 29.4176139,
+  "tags": {
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4905411405,
+  "lat": 46.7805665,
+  "lon": 29.4323861,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Бар «Улыбка»",
+    "name:md": "Бар «Улыбка»",
+    "name:ro": "Bar „Ulîbca“",
+    "name:ru": "Бар «Улыбка»",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4905411408,
+  "lat": 46.7803872,
+  "lon": 29.4336859,
+  "tags": {
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4905411417,
+  "lat": 46.7806628,
+  "lon": 29.4385748,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Школа №20",
+    "name:md": "Шкоала №20",
+    "name:ro": "Școala nr. 20",
+    "name:ru": "Школа №20",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4919308295,
+  "lat": 46.8181745,
+  "lon": 29.4814239,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "description": "Т-2,3,5",
+    "highway": "bus_stop",
+    "lit": "yes",
+    "name": "10-й магазин",
+    "name:md": "Магазин №10",
+    "name:ro": "Magazin nr. 10",
+    "name:ru": "10-й магазин",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "no",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919309113,
+  "lat": 46.7906015,
+  "lon": 29.4912133,
+  "tags": {
+    "addr:country": "MD",
+    "addr:street": "Индустриальная улица",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name:ru": "Улица Индустриальная",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919309284,
+  "lat": 46.7898916,
+  "lon": 29.4916820,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name:ru": "Улица Индустриальная",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919309285,
+  "lat": 46.7854497,
+  "lon": 29.4891524,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Технологический техникум",
+    "name:md": "Техникумул технологик",
+    "name:ro": "Tehnicumul tehnologic",
+    "name:ru": "Технологический техникум",
+    "name:uk": "Технологічний технікум",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919309298,
+  "lat": 46.8424553,
+  "lon": 29.4609765,
+  "tags": {
+    "description": "Т-4",
+    "highway": "bus_stop",
+    "name": "9-я школа",
+    "name:md": "Шкоала №9",
+    "name:ro": "Școala nr. 9",
+    "name:ru": "9-я школа",
+    "name:uk": "9-а школа",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310100,
+  "lat": 46.7872357,
+  "lon": 29.4928965,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Тимирязева",
+    "name:de": "uliza Timirjasewa",
+    "name:en": "Timiryazeva Street",
+    "name:md": "Страда Тимирязев",
+    "name:ro": "Strada Timireazev",
+    "name:ru": "улица Тимирязева",
+    "name:uk": "вулиця Тімірязєва",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310103,
+  "lat": 46.8079471,
+  "lon": 29.4805590,
+  "tags": {
+    "addr:street": "Суворова",
+    "bus": "yes",
+    "description": "Т-2",
+    "highway": "bus_stop",
+    "name": "площадь Героев",
+    "name:de": "ploschtschad Gerojew",
+    "name:en": "Geroyev Square",
+    "name:md": "Пяца Ероилор",
+    "name:ro": "Piața Eroilor",
+    "name:ru": "площадь Героев",
+    "name:uk": "площа Героїв",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310322,
+  "lat": 46.7882435,
+  "lon": 29.4872488,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "lit": "no",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310325,
+  "lat": 46.8220490,
+  "lon": 29.4830062,
+  "tags": {
+    "addr:street": "Суворова",
+    "bus": "yes",
+    "description": "Т-2,3,5",
+    "highway": "bus_stop",
+    "name": "улица Ленина",
+    "name:de": "uliza Lenina",
+    "name:en": "Lenina Street",
+    "name:md": "Страда Ленин",
+    "name:ro": "Strada Lenin",
+    "name:ru": "улица Ленина",
+    "name:uk": "вулиця Леніна",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310424,
+  "lat": 46.7876790,
+  "lon": 29.4923840,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Тимирязева",
+    "name:de": "uliza Timirjasewa",
+    "name:en": "Timiryazeva Street",
+    "name:md": "Страда Тимирязев",
+    "name:ro": "Strada Timireazev",
+    "name:ru": "улица Тимирязева",
+    "name:uk": "вулиця Тімірязєва",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310726,
+  "lat": 46.8048341,
+  "lon": 29.4801832,
+  "tags": {
+    "addr:street": "Суворова",
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "description": "Т-2",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Молдплодовощ",
+    "name:ro": "Moldplodovoșci",
+    "name:ru": "Молдплодовощ",
+    "public_transport": "platform",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310727,
+  "lat": 46.8155377,
+  "lon": 29.4798550,
+  "tags": {
+    "addr:street": "улица Суворова",
+    "bus": "yes",
+    "description": "Т-2,3,4",
+    "highway": "bus_stop",
+    "name": "Первомайская улица",
+    "name:md": "Страда 1 Май",
+    "name:ro": "Strada 1 Mai",
+    "name:ru": "Первомайская улица",
+    "name:uk": "Першотравнева вулиця",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919310731,
+  "lat": 46.8216656,
+  "lon": 29.4830279,
+  "tags": {
+    "addr:street": "Суворова",
+    "bus": "yes",
+    "description": "Т-2,3,4",
+    "highway": "bus_stop",
+    "name": "улица Ленина",
+    "name:de": "uliza Lenina",
+    "name:en": "Lenina Street",
+    "name:md": "Страда Ленин",
+    "name:ro": "Strada Lenin",
+    "name:ru": "улица Ленина",
+    "name:uk": "вулиця Леніна",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4919312395,
+  "lat": 46.8423692,
+  "lon": 29.4608576,
+  "tags": {
+    "description": "Т-5",
+    "highway": "bus_stop",
+    "name": "9-я школа",
+    "name:en": "school 9",
+    "name:md": "Шкоала №9",
+    "name:ro": "Școala nr. 9",
+    "name:ru": "9-я школа",
+    "name:uk": "9-а школа",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4988630433,
+  "lat": 46.8652928,
+  "lon": 29.4757779,
+  "tags": {
+    "addr:street": "Тигина (Ленина)",
+    "bench": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Strada Plugarilor",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 4997938753,
+  "lat": 46.8259231,
+  "lon": 29.4381510,
+  "tags": {
+    "addr:country": "MD",
+    "addr:street": "Гербовецкая",
+    "description": "Маршрутка : 6",
+    "name": "М:6",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 5035445022,
+  "lat": 46.8846460,
+  "lon": 29.4676252,
+  "tags": {
+    "highway": "bus_stop"
+  }
+},
+{
+  "type": "node",
+  "id": 5108197145,
+  "lat": 46.8479599,
+  "lon": 29.5082554,
+  "tags": {
+    "addr:country": "MD",
+    "addr:street": "Мира",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 5130508724,
+  "lat": 46.8537504,
+  "lon": 29.5145561,
+  "tags": {
+    "highway": "bus_stop"
+  }
+},
+{
+  "type": "node",
+  "id": 5140636123,
+  "lat": 46.8357793,
+  "lon": 29.4552545,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Пионерская",
+    "name:ru": "Маршрутка #9",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5167401434,
+  "lat": 46.8078653,
+  "lon": 29.4626502,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Ечина",
+    "name:md": "Страда Ечин",
+    "name:ro": "Strada Ecin",
+    "name:ru": "улица Ечина",
+    "name:uk": "вулиця Єчіна",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5167401435,
+  "lat": 46.8076133,
+  "lon": 29.4651519,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Ечина",
+    "name:md": "Страда Ечин",
+    "name:ro": "Strada Ecin",
+    "name:ru": "улица Ечина",
+    "name:uk": "вулиця Єчіна",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5167563793,
+  "lat": 46.8209933,
+  "lon": 29.4606433,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Бендерытеплоэнерго",
+    "name:de": "Benderyteploenergo",
+    "name:en": "Benderyteploenergo",
+    "name:ru": "Бендерытеплоэнерго",
+    "name:uk": "Бендеритеплоенерго",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5167563794,
+  "lat": 46.8083696,
+  "lon": 29.4686155,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Южный",
+    "name:ru": "Южный",
+    "name:uk": "Південний",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5167600492,
+  "lat": 46.8399620,
+  "lon": 29.4632210,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Детский сад №16",
+    "name:md": "Грэдиница де копий №16",
+    "name:ro": "Grădinița de copii nr. 16",
+    "name:ru": "Детский сад №16",
+    "name:uk": "Дитячий садок №16"
+  }
+},
+{
+  "type": "node",
+  "id": 5167619729,
+  "lat": 46.8250363,
+  "lon": 29.4625131,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Политехникум",
+    "name:md": "Политехникумул",
+    "name:ro": "Politehnicumul",
+    "name:ru": "Политехникум",
+    "name:uk": "Політехнікум"
+  }
+},
+{
+  "type": "node",
+  "id": 5168715278,
+  "lat": 46.8501896,
+  "lon": 29.4608812,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "ТЦ «Охотный Ряд»",
+    "name:ru": "ТЦ «Охотный Ряд»",
+    "name:uk": "ТЦ «Охотний Ряд»"
+  }
+},
+{
+  "type": "node",
+  "id": 5168715279,
+  "lat": 46.8479293,
+  "lon": 29.4624187,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица 40 лет Победы",
+    "name:md": "Страда 40 де ань ай Бируинцей",
+    "name:ro": "Strada 40 de ani ai Biruinței",
+    "name:ru": "улица 40 лет Победы",
+    "name:uk": "вулиця 40 років Перемоги"
+  }
+},
+{
+  "type": "node",
+  "id": 5416233629,
+  "lat": 46.8088855,
+  "lon": 29.4802354,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "площадь Героев",
+    "name:de": "ploschtschad Gerojew",
+    "name:en": "Geroyev Square",
+    "name:md": "Пяца Ероилор",
+    "name:ro": "Piața Eroilor",
+    "name:ru": "площадь Героев",
+    "name:uk": "площа Героїв",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5416255411,
+  "lat": 46.8004890,
+  "lon": 29.4871085,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Мясокомбинат",
+    "name:md": "Комбинатул де карне",
+    "name:ro": "Combinatul de carne",
+    "name:ru": "Мясокомбинат",
+    "name:uk": "М'ясокомбінат",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5702814332,
+  "lat": 46.8397290,
+  "lon": 29.4793468,
+  "tags": {
+    "highway": "bus_stop",
+    "name:en": "Bus stop for Bender Fort"
+  }
+},
+{
+  "type": "node",
+  "id": 5962474885,
+  "lat": 46.8553593,
+  "lon": 29.4796923,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5962475085,
+  "lat": 46.8555980,
+  "lon": 29.4797393,
+  "tags": {
+    "highway": "bus_stop"
+  }
+},
+{
+  "type": "node",
+  "id": 6015468023,
+  "lat": 46.8910802,
+  "lon": 29.4581968,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Завод ЖБИ №3",
+    "name:ro": "ABA-3",
+    "name:ru": "Завод ЖБИ №3",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6015468024,
+  "lat": 46.8908312,
+  "lon": 29.4636997,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Уникум",
+    "name:ro": "Unicum",
+    "name:ru": "Уникум",
+    "name:uk": "Унікум",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6015468025,
+  "lat": 46.8905913,
+  "lon": 29.4635663,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Уникум",
+    "name:ro": "Unicum",
+    "name:ru": "Уникум",
+    "name:uk": "Унікум",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6015468026,
+  "lat": 46.8780485,
+  "lon": 29.4735942,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Школа №17",
+    "name:md": "Шкоала №17",
+    "name:ro": "Școala nr. 17",
+    "name:ru": "Школа №17",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6015468027,
+  "lat": 46.8515399,
+  "lon": 29.4795974,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Автокомбинат",
+    "name:ru": "Автокомбинат",
+    "public_transport": "platform",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6015469705,
+  "lat": 46.8238089,
+  "lon": 29.4845761,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Лазо",
+    "name:md": "Страда Лазо",
+    "name:ro": "Strada Lazo",
+    "name:ru": "улица Лазо",
+    "name:uk": "вулиця Лазо",
+    "public_transport": "platform",
+    "shelter": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6024722271,
+  "lat": 46.7894931,
+  "lon": 29.4826433,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6024722272,
+  "lat": 46.7894384,
+  "lon": 29.4840920,
+  "tags": {
+    "bench": "no",
+    "bin": "no",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "shelter": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6083503685,
+  "lat": 46.8285357,
+  "lon": 29.4879165,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "name": "Тираспольская улица",
+    "name:md": "Страда Тираспол",
+    "name:ro": "Strada Tiraspol",
+    "name:ru": "Тираспольская улица",
+    "name:uk": "Тираспольська вулиця",
+    "public_transport": "platform",
+    "shelter": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6083510586,
+  "lat": 46.8251284,
+  "lon": 29.4846210,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "highway": "bus_stop",
+    "name": "кафе \"Юбилейное\"",
+    "name:ru": "Кафе Юбилейное",
+    "shelter": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6103550661,
+  "lat": 46.8227449,
+  "lon": 29.4752049,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Обувная фабрика",
+    "name:md": "Фабрика де ынкэлцэминте",
+    "name:ro": "Fabrica de încălțăminte",
+    "name:ru": "Обувная фабрика",
+    "name:uk": "Взуттєва фабрика",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6124955408,
+  "lat": 46.8277630,
+  "lon": 29.4732191,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6367537415,
+  "lat": 46.7810034,
+  "lon": 29.4274385,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Гыска - Поликлиника",
+    "name:md": "Гыска - Поликлиника",
+    "name:ro": "Gîsca - Policlinica",
+    "name:ru": "Гыска - Поликлиника",
+    "name:uk": "Гиска - Поліклініка",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6367537419,
+  "lat": 46.7810719,
+  "lon": 29.4397894,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Школа №20",
+    "name:md": "Шкоала №20",
+    "name:ro": "Școala nr. 20",
+    "name:ru": "Школа №20",
+    "name:uk": "Школа №20",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367642189,
+  "lat": 46.8242484,
+  "lon": 29.4827181,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Центральный рынок",
+    "name:md": "Пяца чентралэ",
+    "name:ro": "Piața centrală",
+    "name:ru": "Центральный рынок",
+    "name:uk": "Центральний ринок",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367677314,
+  "lat": 46.8218744,
+  "lon": 29.4774853,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Московская улица",
+    "name:md": "Страда Московей",
+    "name:ro": "Strada Moscovei",
+    "name:ru": "Московская улица",
+    "name:uk": "Московська вулиця",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367677316,
+  "lat": 46.8227671,
+  "lon": 29.4776266,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Московская улица",
+    "name:md": "Страда Московей",
+    "name:ro": "Strada Moscovei",
+    "name:ru": "Московская улица",
+    "name:uk": "Московська вулиця",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6367705186,
+  "lat": 46.7939043,
+  "lon": 29.4539642,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Консервный завод",
+    "name:md": "Фабрика де консерве",
+    "name:ro": "Fabrica de conserve",
+    "name:ru": "Консервный завод",
+    "name:uk": "Консервний завод",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367705188,
+  "lat": 46.7943384,
+  "lon": 29.4544112,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Консервный завод",
+    "name:md": "Фабрика де консерве",
+    "name:ro": "Fabrica de conserve",
+    "name:ru": "Консервный завод",
+    "name:uk": "Консервний завод",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367725400,
+  "lat": 46.8159220,
+  "lon": 29.4748611,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Первомайская улица",
+    "name:md": "Страда 1 Май",
+    "name:ro": "Strada 1 Mai",
+    "name:ru": "Первомайская улица",
+    "name:uk": "Першотравнева вулиця",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367725402,
+  "lat": 46.8153545,
+  "lon": 29.4743721,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Первомайская улица",
+    "name:md": "Страда 1 Май",
+    "name:ro": "Strada 1 Mai",
+    "name:ru": "Первомайская улица",
+    "name:uk": "Першотравнева вулиця",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367769586,
+  "lat": 46.7827740,
+  "lon": 29.4446228,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Магазин «Мечта хозяйки»",
+    "name:ru": "Магазин «Мечта хозяйки»",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367769587,
+  "lat": 46.7829056,
+  "lon": 29.4446065,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Магазин «Мечта хозяйки»",
+    "name:ru": "Магазин «Мечта хозяйки»",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367780434,
+  "lat": 46.7804932,
+  "lon": 29.4317313,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Бар «Улыбка»",
+    "name:md": "Бар «Улыбка»",
+    "name:ro": "Bar „Ulîbca“",
+    "name:ru": "Бар «Улыбка»",
+    "public_transport": "platform",
+    "share_taxi": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367865561,
+  "lat": 46.8306258,
+  "lon": 29.4616329,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица 50 лет ВЛКСМ",
+    "name:ru": "улица 50 лет ВЛКСМ",
+    "name:uk": "вулиця 50 років ВЛКСМ",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6367922263,
+  "lat": 46.8246249,
+  "lon": 29.4547974,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "улица Крянгэ",
+    "name:de": "Creangă Street",
+    "name:md": "Страда Крянгэ",
+    "name:ro": "Strada Creangă",
+    "name:ru": "улица Крянгэ",
+    "name:uk": "вулиця Крянґе",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6368053903,
+  "lat": 46.8352872,
+  "lon": 29.4666615,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Переулок Хмельницкого",
+    "name:md": "Страда Богдан Хмелницкий",
+    "name:ro": "Strada Bogdan Hmelnițki",
+    "name:ru": "улица Богдана Хмельницкого",
+    "name:uk": "вулиця Богдана Хмельницького",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6368098541,
+  "lat": 46.8449888,
+  "lon": 29.4587688,
+  "tags": {
+    "name": "Ресторан \"Теремок\"",
+    "name:de": "Teremok",
+    "name:en": "Teremok",
+    "name:ro": "Teremoc",
+    "name:ru": "Теремок",
+    "public_transport": "platform",
+    "share_taxi": "yes",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6369946621,
+  "lat": 46.8244180,
+  "lon": 29.4821605,
+  "tags": {
+    "name": "Центральный рынок",
+    "name:md": "Пяца чентралэ",
+    "name:ro": "Piața centrală",
+    "name:ru": "Центральный рынок",
+    "name:uk": "Центральний ринок",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6369946622,
+  "lat": 46.8196841,
+  "lon": 29.4765086,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Строймаркет «Луч»",
+    "name:ru": "Строймаркет «Луч»",
+    "name:uk": "Будмаркет «Луч»",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6369946624,
+  "lat": 46.8192366,
+  "lon": 29.4761078,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Строймаркет «Луч»",
+    "name:ru": "Строймаркет «Луч»",
+    "name:uk": "Будмаркет «Луч»",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6369974935,
+  "lat": 46.8142867,
+  "lon": 29.4528317,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Роддом",
+    "name:md": "Матернитатя",
+    "name:ro": "Maternitatea",
+    "name:ru": "Роддом",
+    "name:uk": "Пологовий будинок",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6369974937,
+  "lat": 46.8308420,
+  "lon": 29.4265846,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "Протягайловка - Фонтан",
+    "name:md": "Протагайловка - Фынтынэ",
+    "name:ro": "Proteagailovca - Fântână",
+    "name:ru": "Протягайловка - Фонтан",
+    "name:uk": "Протагайлівка - Фонтан",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6369974938,
+  "lat": 46.8307135,
+  "lon": 29.4263138,
+  "tags": {
+    "bus": "yes",
+    "name": "Протягайловка - Фонтан",
+    "name:md": "Протагайловка - Фынтынэ",
+    "name:ro": "Proteagailovca - Fântână",
+    "name:ru": "Протягайловка - Фонтан",
+    "name:uk": "Протагайлівка - Фонтан",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 6928352085,
+  "lat": 46.8080388,
+  "lon": 29.4681943,
+  "tags": {
+    "highway": "bus_stop",
+    "name:ru": "Фабрика \"Флоаре\""
+  }
+},
+{
+  "type": "node",
+  "id": 6929774886,
+  "lat": 46.8462321,
+  "lon": 29.4686964,
+  "tags": {
+    "highway": "bus_stop",
+    "name:ru": "Комбинат Хлебопродуктов"
+  }
+},
+{
+  "type": "node",
+  "id": 6934341193,
+  "lat": 46.8519613,
+  "lon": 29.4652980,
+  "tags": {
+    "highway": "bus_stop",
+    "name:ru": "Улица Курило"
+  }
+},
+{
+  "type": "node",
+  "id": 6934387085,
+  "lat": 46.8494521,
+  "lon": 29.4667146,
+  "tags": {
+    "highway": "bus_stop",
+    "name:ru": "Химчистка"
+  }
+},
+{
+  "type": "node",
+  "id": 6936811185,
+  "lat": 46.8272757,
+  "lon": 29.4539571,
+  "tags": {
+    "highway": "bus_stop",
+    "name:ru": "Магазин \"Юг-2\""
+  }
+},
+{
+  "type": "node",
+  "id": 6939828185,
+  "lat": 46.7883551,
+  "lon": 29.4870398,
+  "tags": {
+    "bench": "yes",
+    "bin": "yes",
+    "bus": "yes",
+    "highway": "bus_stop",
+    "lit": "no",
+    "name": "Шёлковый",
+    "name:ru": "Шёлковый",
+    "name:uk": "Шовковий",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6966669585,
+  "lat": 46.8222916,
+  "lon": 29.4566680,
+  "tags": {
+    "highway": "bus_stop",
+    "name:ru": "Улица Старого"
+  }
+},
+{
+  "type": "node",
+  "id": 6966747985,
+  "lat": 46.8551334,
+  "lon": 29.4644055,
+  "tags": {
+    "highway": "bus_stop",
+    "name": "Улица Ленинградская"
+  }
+},
+{
+  "type": "node",
+  "id": 6974671585,
+  "lat": 46.8553960,
+  "lon": 29.4617616,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "name": "улица Мацнева",
+    "name:md": "Страда Мацнев",
+    "name:ro": "Strada Mațnev",
+    "name:ru": "улица Мацнева",
+    "name:uk": "вулиця Мацнєва",
+    "public_transport": "platform"
+  }
+},
+{
+  "type": "node",
+  "id": 8219743643,
+  "lat": 46.8278976,
+  "lon": 29.4538520,
+  "tags": {
+    "highway": "bus_stop",
+    "public_transport": "platform",
+    "trolleybus": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11001133605,
+  "lat": 46.8622221,
+  "lon": 29.4772532,
+  "tags": {
+    "highway": "bus_stop"
+  }
+},
+{
+  "type": "node",
+  "id": 11001133606,
+  "lat": 46.8595606,
+  "lon": 29.4785504,
+  "tags": {
+    "highway": "bus_stop"
+  }
+},
+{
+  "type": "node",
+  "id": 13853053371,
+  "lat": 46.8291544,
+  "lon": 29.4872749,
+  "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform"
+  }
+}
+
+  ]
+}

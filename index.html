@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Бендеры Транспорт Live</title>
+  <meta name="description" content="Троллейбусы, маршрутки и автобусы Бендер на карте: остановки, расчёт прибытия с учётом пробок и кнопка «Я успею?». Расписание по официальным графикам, пробки рассчитываются автоматически.">
+  <meta name="theme-color" content="#0e2f44">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Бендеры Транспорт">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ===== Вход и регистрация ===== -->
+  <main id="auth" class="auth" aria-labelledby="auth-title">
+    <section class="auth-card">
+      <div class="auth-brand">
+        <img src="icons/icon.svg" alt="" width="52" height="52">
+        <div>
+          <h1 id="auth-title">Бендеры Транспорт <span>Live</span></h1>
+          <p>Троллейбусы, маршрутки и автобусы на карте города</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Вход или регистрация">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="auth-form" data-mode="login">Вход</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="auth-form" data-mode="register">Регистрация</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <div class="field" data-only="register" hidden>
+          <label for="auth-name">Имя <span class="muted">(необязательно)</span></label>
+          <input id="auth-name" name="name" type="text" autocomplete="nickname" maxlength="40" placeholder="Например, Ирина">
+        </div>
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+          <p class="field-error" id="err-email" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="auth-password">Пароль</label>
+          <div class="password-wrap">
+            <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="Не короче 6 символов" required>
+            <button type="button" class="pw-toggle" id="pw-toggle" aria-label="Показать пароль">Показать</button>
+          </div>
+          <p class="field-error" id="err-password" role="alert"></p>
+        </div>
+        <div class="field" data-only="register" hidden>
+          <label for="auth-password2">Повторите пароль</label>
+          <input id="auth-password2" name="password2" type="password" autocomplete="new-password" placeholder="Ещё раз пароль">
+          <p class="field-error" id="err-password2" role="alert"></p>
+        </div>
+        <p class="field-error form-error" id="err-form" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="auth-submit">Войти</button>
+        <p class="auth-switch" id="auth-switch">Нет аккаунта? <button type="button" class="link" data-mode="register">Зарегистрироваться</button></p>
+      </form>
+
+      <div class="known" id="known-accounts" hidden>
+        <p class="known-title">Аккаунты на этом устройстве</p>
+        <div class="known-list" id="known-list"></div>
+      </div>
+
+      <p class="auth-note">Аккаунт хранится только в этом браузере (localStorage). Пароль не сохраняется — только его хеш PBKDF2. Сервера нет, данные никуда не отправляются.</p>
+    </section>
+  </main>
+
+  <!-- ===== Основной экран ===== -->
+  <div id="app" class="app" hidden>
+    <div id="map" class="map" role="application" aria-label="Карта Бендер с транспортом"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" width="34" height="34">
+        <div class="brand-text">
+          <strong>Бендеры Транспорт <span>Live</span></strong>
+          <span class="sim-badge" title="Машины движутся по опубликованным графикам отправлений, задержки из-за пробок рассчитывает приложение. Это не GPS-трекинг перевозчика."><span class="sim-long">По графику + расчёт пробок · не GPS</span><span class="sim-short">График, не GPS</span></span>
+        </div>
+      </div>
+      <div class="traffic-chip" id="traffic-chip" title="Пробки рассчитываются приложением автоматически">
+        <span class="traffic-dot" id="traffic-dot"></span>
+        <span class="traffic-text"><b id="traffic-score">–</b><span id="traffic-label">расчёт пробок…</span></span>
+        <span class="traffic-time" id="city-time">--:--</span>
+      </div>
+      <button class="avatar-btn" id="profile-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu" title="Профиль">
+        <span id="avatar-letter">?</span>
+      </button>
+      <div class="menu" id="profile-menu" role="menu" hidden>
+        <div class="menu-head">
+          <strong id="profile-name">Пользователь</strong>
+          <span id="profile-email"></span>
+        </div>
+        <button type="button" role="menuitem" id="menu-install">Установить ярлык на экран</button>
+        <button type="button" role="menuitem" id="menu-help">Как пользоваться и откуда данные</button>
+        <button type="button" role="menuitem" id="menu-switch">Сменить пользователя</button>
+        <button type="button" role="menuitem" id="menu-logout" class="danger">Выйти из аккаунта</button>
+      </div>
+    </header>
+
+    <nav class="filters" aria-label="Фильтр транспорта">
+      <button type="button" class="chip is-active" data-filter="all" aria-pressed="true">Все <span class="count" data-count="all"></span></button>
+      <button type="button" class="chip" data-filter="trolleybus" aria-pressed="false"><i class="dot t-trolleybus"></i>Троллейбусы <span class="count" data-count="trolleybus"></span></button>
+      <button type="button" class="chip" data-filter="minibus" aria-pressed="false"><i class="dot t-minibus"></i>Маршрутки <span class="count" data-count="minibus"></span></button>
+      <button type="button" class="chip" data-filter="bus" aria-pressed="false"><i class="dot t-bus"></i>Автобусы <span class="count" data-count="bus"></span></button>
+    </nav>
+
+    <div class="map-fabs">
+      <button type="button" class="fab fab-locate" id="locate-btn" aria-label="Где я сейчас">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span>Где я сейчас</span>
+      </button>
+    </div>
+
+    <aside class="panel" id="panel" data-state="half" aria-label="Панель поездки">
+      <button type="button" class="panel-handle" id="panel-handle" aria-label="Развернуть или свернуть панель"><span></span></button>
+      <div class="panel-tabs" role="tablist">
+        <button type="button" role="tab" class="ptab is-active" data-tab="trip" aria-selected="true">Поездка</button>
+        <button type="button" role="tab" class="ptab" data-tab="routes" aria-selected="false">Маршруты</button>
+        <button type="button" role="tab" class="ptab" data-tab="help" aria-selected="false">Справка</button>
+      </div>
+
+      <!-- Поездка -->
+      <section class="pane is-active" data-pane="trip">
+        <div class="step">
+          <div class="step-head"><span class="step-num">1</span><h2>Текущая остановка — «Я здесь»</h2></div>
+          <select id="current-stop" class="select" aria-label="Текущая остановка"></select>
+          <p class="hint" id="current-hint">Нажмите остановку на карте или выберите из списка. Кнопка «Где я сейчас» подставит ближайшую.</p>
+        </div>
+
+        <div class="step">
+          <div class="step-head"><span class="step-num">2</span><h2>Целевая остановка <span class="muted">— если пойдёте на другую</span></h2></div>
+          <div class="row">
+            <select id="target-stop" class="select" aria-label="Целевая остановка"></select>
+            <button type="button" class="icon-btn" id="clear-target" title="Сбросить целевую остановку" aria-label="Сбросить целевую остановку">✕</button>
+          </div>
+          <p class="hint">Например, не успеваете на свою — дойдите до следующей по ходу транспорта.</p>
+        </div>
+
+        <div class="step">
+          <div class="step-head"><span class="step-num">3</span><h2>Транспорт</h2></div>
+          <select id="route-select" class="select" aria-label="Маршрут"></select>
+          <div class="arrivals" id="arrivals" aria-live="polite"></div>
+          <p class="fine">Время — по опубликованному графику с автоматическим учётом пробок.</p>
+        </div>
+
+        <div class="step">
+          <div class="step-head"><span class="step-num">4</span><h2>Ваш темп</h2></div>
+          <div class="segmented" role="radiogroup" aria-label="Темп движения">
+            <button type="button" role="radio" data-pace="calm" aria-checked="false"><b>Спокойный</b><span>3,8 км/ч</span></button>
+            <button type="button" role="radio" data-pace="normal" aria-checked="true" class="is-active"><b>Обычный</b><span>5 км/ч</span></button>
+            <button type="button" role="radio" data-pace="run" aria-checked="false"><b>Бежащий</b><span>9 км/ч</span></button>
+          </div>
+          <div class="walk" id="walk-info"></div>
+        </div>
+
+        <button type="button" class="btn btn-go btn-block" id="check-btn">Я успею?</button>
+        <div class="result" id="result" aria-live="assertive" hidden></div>
+      </section>
+
+      <!-- Маршруты -->
+      <section class="pane" data-pane="routes">
+        <input type="search" id="route-search" class="select search" placeholder="Найти маршрут: номер, район или улица" aria-label="Поиск маршрута" autocomplete="off">
+        <p class="hint">Нажмите маршрут — он подсветится на карте вместе с загрузкой участков, ниже появится его расписание.</p>
+        <div class="route-list" id="route-list"></div>
+      </section>
+
+      <!-- Справка -->
+      <section class="pane prose" data-pane="help" id="help-pane">
+        <h2>Как это работает</h2>
+        <ol>
+          <li>Отметьте остановку, где вы стоите: нажмите её на карте → «Я здесь».</li>
+          <li>Если идёте на другую остановку, выберите её как целевую.</li>
+          <li>Выберите маршрут и темп, нажмите «Я успею?».</li>
+        </ol>
+        <h2>Откуда данные и что рассчитывает приложение</h2>
+        <ul>
+          <li><b>Карта улиц</b> — стандартная карта OpenStreetMap (резервный сервер — OSM France).</li>
+          <li><b>Остановки</b> — координаты из OpenStreetMap (© участники OSM, ODbL). Номера и направления маршрутов — по сайту администрации Бендер и справочникам; порядок остановок и линии частично приближены.</li>
+          <li><b>Список маршрутов</b> — Решение администрации г. Бендеры № 1542 от 16.09.2026: 8 троллейбусных маршрутов (1, 1А, 2, 3, 4, 5, 5А, 19А) и 15 маршрутных такси (1, 3, 4, 5, 6, 6А, 7, 9, 9А, 10, 12, 13, 17, 20, 24), плюс льготные автобусные рейсы № 6 и 7. «А1» в поиске — это № 1А, бывший № 19 объединён с 19А.</li>
+          <li><b>Расписание</b> — опубликованные графики отправлений с сайта администрации (bendery.gospmr.org, CC BY 4.0) и зимние изменения Решения № 1838 (до 01.04.2027). У части маршрутов опубликованы только первый и последний рейс и интервалы — рейсы расставлены по этим интервалам, в карточке маршрута это отмечено.</li>
+          <li><b>Пробки</b> — рассчитываются приложением автоматически: время суток и день недели в Бендерах, плотность рейсов по графикам, участок дороги, центр, рынок, мост на Парканы и крупные перекрёстки. Ничего выбирать не нужно. Это расчёт по закономерностям, а не данные дорожных датчиков.</li>
+          <li><b>Машины на карте</b> — каждый рейс выходит по графику и едет с рассчитанной задержкой. Это не GPS-трекинг перевозчика: реальная машина может опоздать или сойти с линии.</li>
+          <li><b>Пешком</b> — по расстоянию на карте с поправкой ×1,25 на повороты улиц, без учёта переходов и ограждений.</li>
+        </ul>
+        <h2>Ярлык на телефоне и компьютере</h2>
+        <ul>
+          <li><b>Android, Chrome:</b> меню ⋮ → «Добавить на главный экран» / «Установить приложение».</li>
+          <li><b>iPhone, Safari:</b> кнопка «Поделиться» → «На экран „Домой“».</li>
+          <li><b>ПК, Chrome / Edge:</b> значок установки в адресной строке или меню → «Установить Бендеры Транспорт».</li>
+        </ul>
+        <p>Ярлык открывается отдельным окном без панели браузера. Нужен адрес https:// (например, GitHub Pages) или localhost.</p>
+        <h2>Публикация на GitHub Pages</h2>
+        <ol>
+          <li>Создайте репозиторий и загрузите все файлы папки проекта в его корень.</li>
+          <li>Settings → Pages → Source: «Deploy from a branch», ветка <code>main</code>, папка <code>/ (root)</code>.</li>
+          <li>Через минуту приложение откроется по адресу <code>https://ваш-логин.github.io/имя-репозитория/</code>.</li>
+        </ol>
+        <p class="fine" id="build-info"></p>
+      </section>
+    </aside>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <div class="sheet-backdrop" id="install-dialog" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="install-title">
+        <h2 id="install-title">Ярлык «Бендеры Транспорт»</h2>
+        <p id="install-lead">Добавьте приложение на рабочий стол или главный экран — оно будет открываться отдельным окном, как обычное приложение.</p>
+        <ul class="install-steps">
+          <li><b>Android (Chrome)</b> — меню ⋮ → «Добавить на главный экран».</li>
+          <li><b>iPhone / iPad (Safari)</b> — «Поделиться» → «На экран „Домой“».</li>
+          <li><b>Windows / macOS (Chrome, Edge)</b> — значок ⊕ в адресной строке → «Установить».</li>
+        </ul>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-primary" id="install-now" hidden>Установить сейчас</button>
+          <button type="button" class="btn btn-ghost" id="install-close">Понятно</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <noscript><p class="noscript">Для работы приложения включите JavaScript.</p></noscript>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/schedules.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

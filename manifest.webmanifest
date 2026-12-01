@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Бендеры Транспорт",
+  "short_name": "Бендеры Транспорт",
+  "description": "Троллейбусы, маршрутки и автобусы Бендер на карте: остановки, время прибытия с учётом пробок и «Я успею?». Рейсы по официальным графикам, пробки рассчитываются автоматически.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0e2f44",
+  "theme_color": "#0e2f44",
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
